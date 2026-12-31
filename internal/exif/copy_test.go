@@ -45,7 +45,7 @@ func TestCopy(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(source, data, 0o600))
 	output, err := exec.Command("exiftool", "-q", "-overwrite_original",
-		"-XMP-exif:GPSLatitude=1", "-XMP-exif:GPSLongitude=2",
+		"-GPS:GPSLatitude=1", "-GPS:GPSLatitudeRef=N", "-XMP-exif:GPSLatitude=1", "-XMP-exif:GPSLongitude=2",
 		"-EXIF:SerialNumber=1", "-EXIF:LensSerialNumber=2", "-EXIF:CameraSerialNumber=3", source).CombinedOutput()
 	require.NoError(t, err, string(output))
 
