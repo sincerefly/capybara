@@ -29,6 +29,8 @@ $ make build   # bin/capybara
 
 `startrail --sort time` and every style except `simple` read photo metadata with [exiftool](https://exiftool.org/), which must be on your PATH.
 
+Photos in other color spaces, such as the Display P3 of iPhones, are converted to sRGB.
+
 ### Quick Start
 
 add border with default parameters
