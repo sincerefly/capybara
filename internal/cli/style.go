@@ -39,6 +39,14 @@ func bindInput(cmd *cobra.Command, target *string) {
 	cmd.Flags().StringVarP(target, "input", "i", "input", "specify input folder, or a single photo")
 }
 
+// inputs returns the photos and folders given as arguments, or else --input.
+func inputs(args []string, input string) []string {
+	if len(args) > 0 {
+		return args
+	}
+	return []string{input}
+}
+
 func bindKeepGPS(cmd *cobra.Command, target *bool) {
 	cmd.Flags().BoolVar(target, "keep-gps", false, "keep the location in the saved photo, removed by default")
 }

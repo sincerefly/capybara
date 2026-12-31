@@ -23,10 +23,7 @@ func newRotateCommand(sequential *bool) *cobra.Command {
 			if auto == (opts.Angle != 0) {
 				return errors.New("give either --by with 90, 180 or 270, or --auto")
 			}
-			opts.Inputs = args
-			if len(args) == 0 {
-				opts.Inputs = []string{input}
-			}
+			opts.Inputs = inputs(args, input)
 			opts.Workers = workers(*sequential)
 			return runLogged(cmd, func() error { return pipeline.Rotate(cmd.Context(), opts) })
 		},

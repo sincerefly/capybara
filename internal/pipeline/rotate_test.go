@@ -116,7 +116,7 @@ func TestInputsCanBePhotos(t *testing.T) {
 		return map[string]error{
 			"style":    Run(t.Context(), Options{Input: a, Output: out}, fakeStyle{identity}),
 			"compress": Compress(t.Context(), CompressOptions{Input: a, Output: out, Lossless: true}),
-			"convert":  Convert(t.Context(), ConvertOptions{Input: a, Output: out, To: "png"}),
+			"convert":  Convert(t.Context(), ConvertOptions{Inputs: []string{a}, Output: out, To: "png"}),
 			"rotate":   Rotate(t.Context(), rotateOptions(a, out, 90)),
 		}
 	}

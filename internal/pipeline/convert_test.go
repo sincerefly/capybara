@@ -17,7 +17,7 @@ import (
 )
 
 func convertOptions(in, out, to string) ConvertOptions {
-	return ConvertOptions{Input: in, Output: out, To: to, Quality: 80, Workers: 4}
+	return ConvertOptions{Inputs: []string{in}, Output: out, To: to, Quality: 80, Workers: 4}
 }
 
 // quadrants is the picture in testdata, before it is turned.

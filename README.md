@@ -71,7 +71,7 @@ $ capybara style simple --color "rgb(238, 130, 238)"
 $ capybara style simple --color "rgba(238, 130, 238, 255)"
 ```
 
-a single photo instead of a folder, also for `compress`, `convert` and `rotate`
+a single photo instead of a folder, also for `compress`, `convert`, `resize` and `rotate`
 
 ```bash
 $ capybara style simple -i photo.jpg -o output
@@ -166,25 +166,48 @@ profiles are kept. Embedded previews and HDR gain maps are removed. The output m
 
 ### Convert
 
-Save photos as JPEG, PNG, WebP or AVIF. HEIC, the format of iPhones, can be read too.
+Save photos as JPEG, PNG, WebP or AVIF. HEIC, the format of iPhones, and SVG can be read too.
 
 ```bash
 $ capybara convert -i input -o output --to jpeg
 $ capybara convert -i input -o output --to avif --quality 90
+
+# resize in the same step, see below; SVG is drawn at that size and stays sharp
+$ capybara convert logo.svg --to png --width 1024
 ```
 
 AVIF is the smallest and takes the longest, up to half a minute per photo. WebP opens in more programs, and JPEG
 everywhere. PNG keeps every pixel, so photos get very large. `--quality` works as for `compress`.
 
-Photos that already have the format are copied. Transparent areas become white in JPEG. Only the first picture of
+Photos that already have the format and size are copied. Transparent areas become white in JPEG. Only the first picture of
 HEIC and AVIF files with several is saved, and animated WebP is not supported. Shooting information is handled as described above, color profiles are kept
 or converted to sRGB, and HDR gain maps are removed.
 
 ```bash
 $ brew install heydeer/tap/slimdeer    # to JPEG, WebP and AVIF
 $ brew install oxipng                  # to PNG
-$ brew install libheif webp            # from HEIC and AVIF, and from WebP
+$ brew install libheif webp librsvg    # from HEIC and AVIF, from WebP, and from SVG
 ```
+
+SVG text uses the fonts installed on your computer. Without a size, SVG gets the one it asks for, often that of a small icon.
+
+### Resize
+
+Make JPEG, PNG, WebP and AVIF photos smaller or larger, in the same format. Proportions are always kept.
+
+```bash
+# half the width and height
+$ capybara resize --scale 50%
+
+# fit into 2048x2048 pixels, for portrait and landscape photos alike
+$ capybara resize --width 2048 --height 2048
+
+# one side, for some photos
+$ capybara resize a.jpg b.jpg --width 1600 -o output
+```
+
+Photos that already fit are copied, unless you pass `--enlarge`. `--scale` can enlarge up to `1000%`. JPEG, WebP and AVIF
+are compressed again, to the `--quality` explained above, and need the same tools as `convert`.
 
 ### Rotate
 
@@ -246,7 +269,7 @@ color = "AliceBlue"
 decay = 0.993
 ```
 
-`startrail`, `compress`, `convert` and `rotate` read their options from their own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
+`startrail`, `compress`, `convert`, `resize` and `rotate` read their options from their own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
 
 ### Development
 
