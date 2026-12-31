@@ -27,8 +27,9 @@ func Installed() bool {
 // Copy copies the shooting information of the photo source to target, an
 // upright sRGB photo rendered from it. It requires the exiftool binary.
 //
-// Only standard exif is copied. Maker notes and XMP are not: they may hold the
-// location in places KeepGPS does not cover.
+// Only standard exif is copied, without serial numbers, which would link photos
+// to the same camera. Maker notes and XMP are not copied: they may hold serial
+// numbers too, and the location in places KeepGPS does not cover.
 func Copy(source, target string, opts CopyOptions) error {
 	input, err := os.Open(source)
 	if err != nil {
@@ -46,6 +47,7 @@ func Copy(source, target string, opts CopyOptions) error {
 		"-tagsFromFile", "-", // stdin, as % in a source path would start a format code, with no way to escape it
 		"-EXIF:all",
 		"--MakerNotes",
+		"--SerialNumber", "--LensSerialNumber", "--CameraSerialNumber",
 		"--IFD1:all",                         // thumbnail of the source
 		"--InteropIFD:all",                   // color space of the source
 		"--SubjectArea", "--SubjectLocation", // pixel positions in the source

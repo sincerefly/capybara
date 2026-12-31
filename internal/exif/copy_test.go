@@ -45,7 +45,8 @@ func TestCopy(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(source, data, 0o600))
 	output, err := exec.Command("exiftool", "-q", "-overwrite_original",
-		"-XMP-exif:GPSLatitude=1", "-XMP-exif:GPSLongitude=2", source).CombinedOutput()
+		"-XMP-exif:GPSLatitude=1", "-XMP-exif:GPSLongitude=2",
+		"-EXIF:SerialNumber=1", "-EXIF:LensSerialNumber=2", "-EXIF:CameraSerialNumber=3", source).CombinedOutput()
 	require.NoError(t, err, string(output))
 
 	original := fields(t, source)
@@ -73,7 +74,11 @@ func TestCopy(t *testing.T) {
 		assert.EqualValues(t, size.X, got["ExifImageWidth"], name)
 		assert.EqualValues(t, size.Y, got["ExifImageHeight"], name)
 		assert.Empty(t, gpsTags(got), name)
-		for _, tag := range []string{"ThumbnailImage", "SubjectArea", "RunTimeValue"} { // the last is an Apple maker note
+		for _, tag := range []string{
+			"SerialNumber", "LensSerialNumber", "CameraSerialNumber",
+			"ThumbnailImage", "SubjectArea",
+			"RunTimeValue", // an Apple maker note
+		} {
 			assert.Contains(t, original, tag)
 			assert.NotContains(t, got, tag, name)
 		}

@@ -32,7 +32,8 @@ $ make build   # bin/capybara
 Photos in other color spaces, such as the Display P3 of iPhones, are converted to sRGB.
 
 With exiftool installed, saved photos keep the shooting information of the original, such as camera, lens and time.
-**The location is removed** unless you pass `--keep-gps`. Maker notes and XMP are never copied, as they may hold it too.
+**The location is removed** unless you pass `--keep-gps`. Camera and lens serial numbers are always removed.
+Maker notes and XMP are never copied, as they may hold either.
 
 ### Quick Start
 
