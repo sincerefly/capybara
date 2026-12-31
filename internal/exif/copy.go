@@ -66,6 +66,27 @@ func KeepProfileOnly(path string) error {
 	return edit(path, path, []string{"-all=", "--ICC_Profile:all"})
 }
 
+// TurnOptions says how a photo was turned.
+type TurnOptions struct {
+	KeepGPS     bool
+	Orientation int  // left for viewers to apply, 1 for none
+	Moved       bool // pixels are in other places
+	Swapped     bool // width became height
+}
+
+// ReplaceTurned is like Replace for a target whose pixels were turned.
+func ReplaceTurned(source, target string, opts TurnOptions) error {
+	args := append([]string{"-all="}, shootingInformation(opts.KeepGPS)...)
+	args = append(args, "-ICC_Profile")
+	if opts.Moved {
+		args = append(args, "--SubjectArea", "--SubjectLocation")
+	}
+	if opts.Swapped {
+		args = append(args, "-ExifImageWidth<ExifImageHeight", "-ExifImageHeight<ExifImageWidth")
+	}
+	return edit(source, target, append(args, "-Orientation#="+strconv.Itoa(opts.Orientation)))
+}
+
 // shootingInformation returns the arguments that copy standard exif, without
 // serial numbers, which would link photos to the same camera. Maker notes and
 // XMP are not copied: they may hold serial numbers too, and the location in

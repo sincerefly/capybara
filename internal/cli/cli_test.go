@@ -126,6 +126,27 @@ func TestCompressOptions(t *testing.T) {
 	assert.ErrorContains(t, err, "quality")
 }
 
+func TestRotateOptions(t *testing.T) {
+	workspace(t)
+	require.NoError(t, imaging.Save(image.NewRGBA(image.Rect(0, 0, 4, 2)), "b.png"))
+	for _, args := range [][]string{{"rotate"}, {"rotate", "--auto", "--by", "90"}, {"rotate", "--by", "45"}, {"rotate", "--by", "90", "missing.jpg"}} {
+		_, err := run(t, args...)
+		assert.Error(t, err, args)
+	}
+	assert.NoDirExists(t, "output")
+
+	_, err := run(t, "rotate", "b.png", "--by", "-90")
+	require.NoError(t, err)
+	img, err := imaging.Open("output/b.png")
+	require.NoError(t, err)
+	assert.Equal(t, image.Pt(2, 4), img.Bounds().Size())
+	assert.NoFileExists(t, "output/a.png", "photos given replace the default folder")
+
+	_, err = run(t, "rotate", "--auto")
+	require.NoError(t, err)
+	assert.FileExists(t, "output/a.png")
+}
+
 func TestVersion(t *testing.T) {
 	version = "v1.2.3"
 	t.Cleanup(func() { version = "" })
@@ -149,6 +170,7 @@ func TestKeepGPS(t *testing.T) {
 		{"startrail.jpg", []string{"startrail"}},
 		{"small/a.png", []string{"compress", "-o", "small"}},
 		{"converted/a.webp", []string{"convert", "-o", "converted", "--to", "webp"}},
+		{"turned/a.png", []string{"rotate", "-o", "turned", "--by", "90"}},
 	} {
 		location := func(args ...string) string {
 			_, err := run(t, append(test.args, args...)...)

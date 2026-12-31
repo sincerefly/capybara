@@ -23,15 +23,15 @@ import (
 var extensions = []string{".jpg", ".jpeg", ".png"}
 
 type Options struct {
-	Input   string
-	Output  string
-	KeepGPS bool // copy the location along with the other shooting information
+	Input   string // folder or photo
+	Output  string // folder
+	KeepGPS bool   // copy the location along with the other shooting information
 	Workers int
 }
 
 type job struct {
-	source, target string
-	exif           exif.Result
+	photo
+	exif exif.Result
 }
 
 // Run renders every photo below opts.Input into the same relative path below
@@ -41,17 +41,17 @@ func Run(ctx context.Context, opts Options, s style.Style) error {
 	if err := exif.Check(); err != nil {
 		return err
 	}
-	paths, err := find(opts.Input, extensions...)
+	photos, err := list(opts.Input, opts.Output, extensions...)
 	if err != nil {
-		return fmt.Errorf("load input folder: %w", err)
+		return err
 	}
-	if len(paths) == 0 {
+	if len(photos) == 0 {
 		slog.Warn("no photos found", "input", opts.Input)
 		return nil
 	}
-	jobs := make([]job, len(paths))
-	for i, path := range paths {
-		jobs[i] = job{source: filepath.Join(opts.Input, path), target: filepath.Join(opts.Output, path)}
+	jobs := make([]job, len(photos))
+	for i, p := range photos {
+		jobs[i].photo = p
 	}
 
 	if s.Spec().NeedsExif {

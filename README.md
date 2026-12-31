@@ -71,6 +71,12 @@ $ capybara style simple --color "rgb(238, 130, 238)"
 $ capybara style simple --color "rgba(238, 130, 238, 255)"
 ```
 
+a single photo instead of a folder, also for `compress`, `convert` and `rotate`
+
+```bash
+$ capybara style simple -i photo.jpg -o output
+```
+
 ### Style Example
 
 ```bash
@@ -180,6 +186,25 @@ $ brew install oxipng                  # to PNG
 $ brew install libheif webp            # from HEIC and AVIF, and from WebP
 ```
 
+### Rotate
+
+Turn JPEG and PNG photos without loss. Angles are clockwise, starting from how viewers show the photo.
+
+```bash
+# all photos in the input folder
+$ capybara rotate --by 90
+
+# some photos, counterclockwise
+$ capybara rotate a.jpg b.jpg --by -90 -o output
+
+# only make photos upright that are marked as turned
+$ capybara rotate --auto
+```
+
+The pixels are turned, so every program shows the result upright. Some JPEGs have a size that does not allow this without
+loss. They are only marked as turned, which most viewers follow, and the log says so. JPEGs need jpegtran:
+`brew install jpeg-turbo`. Convert HEIC, WebP and AVIF photos first.
+
 ### Help
 
 Different styles support different parameters. Please refer to the documentation for details
@@ -197,7 +222,7 @@ Flags:
   -c, --color string                    specify border color (default "white")
       --container-height uint           bottom text container height (default 300)
   -h, --help[=true|false]               help for text_bottom
-  -i, --input string                    specify input folder (default "input")
+  -i, --input string                    specify input folder, or a single photo (default "input")
       --keep-gps[=true|false]           keep the location in the saved photo, removed by default
   -o, --output string                   specify output folder (default "output")
   -w, --width int                       specify border width (default 100)
@@ -221,7 +246,7 @@ color = "AliceBlue"
 decay = 0.993
 ```
 
-`startrail`, `compress` and `convert` read their options from their own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
+`startrail`, `compress`, `convert` and `rotate` read their options from their own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
 
 ### Development
 

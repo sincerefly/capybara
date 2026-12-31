@@ -16,6 +16,14 @@ type Tool struct {
 	Website string
 }
 
+// Jpegtran changes JPEGs without loss.
+var Jpegtran = Tool{
+	Name:    "jpegtran",
+	MacOS:   "brew install jpeg-turbo",
+	Debian:  "sudo apt install libjpeg-turbo-progs",
+	Website: "https://libjpeg-turbo.org/",
+}
+
 // Check returns an error explaining how to install the tool if it is not on the PATH.
 func (t Tool) Check() error {
 	_, err := exec.LookPath(t.Name)
