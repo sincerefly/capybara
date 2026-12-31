@@ -119,7 +119,7 @@ func process(j job, s style.Style, keepGPS bool) error {
 	if j.exif.Err != nil {
 		return fmt.Errorf("read exif: %w", j.exif.Err)
 	}
-	img, err := imaging.Open(j.source, imaging.AutoOrientation(true))
+	img, err := open(j.source)
 	if err != nil {
 		return fmt.Errorf("open image: %w", err)
 	}
