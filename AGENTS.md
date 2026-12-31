@@ -3,7 +3,7 @@
 ## Layout
 
 - `main.go`: signals and exit code only.
-- `internal/cli`: cobra commands, generated from `style.All()`, plus `startrail`, `compress`, `convert` and `rotate`; option precedence is flag > `BORDER_*` env > `config.toml` > default.
+- `internal/cli`: cobra commands, generated from `style.All()`, plus `startrail`, `compress`, `convert`, `resize` and `rotate`; option precedence is flag > `BORDER_*` env > `config.toml` > default.
 - `internal/pipeline`: finds photos, reads exif, runs workers, saves. The only package that touches the user's files.
 - `internal/style`: one file per style; pure `Photo` in, `image.Image` out.
 - `internal/startrail`: star trail stacking; pure frames in, one image out.
@@ -19,7 +19,7 @@ To add a camera logo, put the PNG in `internal/assets/logo` and its name in `ass
 
 ## Checks
 
-`make lint test`. Tests need `exiftool`, `slimdeer`, `jpegtran`, `oxipng`, `heif-convert` and `dwebp` on the PATH; CI installs them
+`make lint test`. Tests need `exiftool`, `slimdeer`, `jpegtran`, `oxipng`, `heif-convert`, `dwebp` and `rsvg-convert` on the PATH; CI installs them
 with `.github/scripts/install-tools.sh`.
 
 ## Release

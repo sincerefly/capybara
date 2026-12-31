@@ -147,6 +147,27 @@ func TestRotateOptions(t *testing.T) {
 	assert.FileExists(t, "output/a.png")
 }
 
+func TestResizeOptions(t *testing.T) {
+	workspace(t)
+	for _, args := range [][]string{
+		{"resize"}, {"resize", "--scale", "50"}, {"resize", "--scale", "50%", "--width", "2"}, {"resize", "--width", "-2"},
+		{"convert", "--to", "webp", "--scale", "none"},
+	} {
+		_, err := run(t, args...)
+		assert.Error(t, err, args)
+	}
+	assert.NoDirExists(t, "output")
+
+	require.NoError(t, os.WriteFile("config.toml", []byte("[resize]\nscale = \"50%\"\n"), 0o600))
+	_, err := run(t, "resize")
+	require.NoError(t, err)
+	assert.Equal(t, 2, outputWidth(t))
+	t.Setenv("BORDER_RESIZE_SCALE", "0.75")
+	_, err = run(t, "resize", "input/a.png")
+	require.NoError(t, err)
+	assert.Equal(t, 3, outputWidth(t))
+}
+
 func TestVersion(t *testing.T) {
 	version = "v1.2.3"
 	t.Cleanup(func() { version = "" })
@@ -170,6 +191,7 @@ func TestKeepGPS(t *testing.T) {
 		{"startrail.jpg", []string{"startrail"}},
 		{"small/a.png", []string{"compress", "-o", "small"}},
 		{"converted/a.webp", []string{"convert", "-o", "converted", "--to", "webp"}},
+		{"resized/a.png", []string{"resize", "-o", "resized", "--scale", "50%"}},
 		{"turned/a.png", []string{"rotate", "-o", "turned", "--by", "90"}},
 	} {
 		location := func(args ...string) string {

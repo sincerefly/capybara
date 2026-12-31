@@ -16,7 +16,8 @@ const (
 	PNG  Format = "png"
 	WebP Format = "webp"
 	AVIF Format = "avif"
-	HEIC Format = "heic" // can only be read
+	HEIC Format = "heic" // can only be read, as SVG
+	SVG  Format = "svg"
 )
 
 // ParseFormat returns the format to save called name.
@@ -48,11 +49,18 @@ func FormatOf(path string) Format {
 			return f
 		}
 	}
+	return FormatOfName(path)
+}
+
+// FormatOfName returns the format that the extension of path stands for.
+func FormatOfName(path string) Format {
 	switch extension := strings.ToLower(filepath.Ext(path)); extension {
 	case ".jpg":
 		return JPEG
 	case ".heif":
 		return HEIC
+	case ".svgz":
+		return SVG
 	default:
 		return Format(strings.TrimPrefix(extension, "."))
 	}

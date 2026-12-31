@@ -3,7 +3,7 @@
 set -euo pipefail
 
 sudo apt-get update
-sudo apt-get install -y --no-install-recommends libimage-exiftool-perl libjpeg-turbo-progs webp \
+sudo apt-get install -y --no-install-recommends libimage-exiftool-perl libjpeg-turbo-progs webp librsvg2-bin \
   libheif-examples libheif-plugin-libde265 libheif-plugin-dav1d
 
 # install_binary NAME URL SHA256

@@ -29,6 +29,7 @@ var (
 type Options struct {
 	Lossless bool    // keep every pixel
 	Quality  float64 // SSIMULACRA2 score to keep, 0 to 100, unless Lossless
+	Size     Size    // only for conversions
 }
 
 // Method is a way to compress a photo.
@@ -95,7 +96,17 @@ func (m Method) Run(ctx context.Context, source, target string, opts Options) er
 
 func runSlimdeer(ctx context.Context, source, target string, opts Options) error {
 	quality := strconv.FormatFloat(opts.Quality, 'f', -1, 64)
-	return tool.Run(exec.CommandContext(ctx, slimdeer.Name, source, "-o", target, "--target", quality))
+	err := tool.Run(exec.CommandContext(ctx, slimdeer.Name, source, "-o", target, "--target", quality))
+	// slimdeer 0.3.1 fails for JPEGs so plain that any quality is good enough
+	// (https://github.com/heydeer/slimdeer/issues/10). They are small anyway.
+	if err != nil && strings.Contains(err.Error(), "no such JPEG quality") {
+		data, err := os.ReadFile(source)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(target, data, 0o644)
+	}
+	return err
 }
 
 func runOxipng(ctx context.Context, source, target string, _ Options) error {
