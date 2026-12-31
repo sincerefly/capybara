@@ -1,0 +1,47 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (vMAJOR.MINOR.PATCH)'
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+concurrency:
+  group: capybara-release
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Validate version and tag
+        run: |
+          bash .github/scripts/release.sh prepare
+          if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
+            echo "Release $RELEASE_VERSION already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go vet ./... && go test -race ./...
+      - name: Build release binaries
+        run: make dist VERSION="$RELEASE_VERSION"
+      - name: Create or verify release tag
+        run: bash .github/scripts/release.sh tag
+      - name: Publish GitHub Release
+        run: gh release create "$RELEASE_VERSION" dist/*.tar.gz dist/SHA256SUMS --verify-tag --generate-notes

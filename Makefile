@@ -1,19 +1,31 @@
-SHELL := /bin/bash
-DATE ?= $(shell date '+%Y-%m-%d')
-BASE_PATH := $(shell dirname $(realpath $(lastword $(MAKEFILE_LIST))))
-VERSION ?= $(shell git describe --tags --always --match=* 2> /dev/null)
-VERSION_HASH = $(shell git rev-parse --short HEAD)
-BRANCH = $(shell git rev-parse --abbrev-ref HEAD)
+VERSION ?= $(shell git describe --tags --always --dirty)
+LDFLAGS := -s -w -X github.com/sincerefly/capybara/internal/cli.version=$(VERSION)
+PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
 
-go = GOGC=off go
-MODULE = $(shell env GO111MODULE=on go list -m)
+.PHONY: build build-exifviewer test lint dist
 
-LDFLAGS += -X "$(MODULE)/base.Version=$(VERSION)" -X "$(MODULE)/base.CommitSHA=$(VERSION_HASH)" -X "$(MODULE)/base.BuildDate=$(DATE)"
+build:
+	CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)' -o bin/capybara .
 
 build-exifviewer:
-	CGO_ENABLED=0 \
-	go build -ldflags '-w -s' -v -o bin/exifviewer tools/exifviewer/main.go
+	CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o bin/exifviewer ./tools/exifviewer
 
-.PHONY: build
-build: ## Build
-	$Q $(go) build -ldflags '$(LDFLAGS)' -o .
+test:
+	go test -race ./...
+	bash tests/release.sh
+
+lint:
+	golangci-lint run ./...
+
+# One archive per platform plus SHA256SUMS, as published by the release workflow.
+dist:
+	rm -rf dist && mkdir -p dist
+	set -e; for platform in $(PLATFORMS); do \
+		os=$${platform%/*}; arch=$${platform#*/}; \
+		mkdir -p dist/$$os-$$arch; \
+		cp LICENSE dist/$$os-$$arch/; \
+		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags '$(LDFLAGS)' -o dist/$$os-$$arch/capybara .; \
+		tar -C dist/$$os-$$arch -czf dist/capybara-$$os-$$arch.tar.gz capybara LICENSE; \
+		rm -r dist/$$os-$$arch; \
+	done
+	cd dist && shasum -a 256 *.tar.gz > SHA256SUMS

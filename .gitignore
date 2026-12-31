@@ -1,7 +1,9 @@
 .idea/
 .vscode/
 
-capybara
-output
-bin
-input
+/capybara
+/bin/
+/dist/
+/output/
+/input/
+/coverage.txt

@@ -1,0 +1,49 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    outputs:
+      release_version: ${{ steps.release-version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect explicit version change
+        id: release-version
+        env:
+          PREVIOUS_SHA: ${{ github.event.before }}
+        run: bash .github/scripts/release.sh detect
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install exiftool
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libimage-exiftool-perl
+      - uses: golangci/golangci-lint-action@v10
+        with:
+          version: v2.16.0
+      - run: bash tests/release.sh
+      - run: go test -race -coverprofile=coverage.txt -covermode=atomic ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - name: Cross-platform build
+        run: make dist VERSION=ci
+      - uses: codecov/codecov-action@v7
+        if: github.event_name == 'push'
+        with:
+          files: ./coverage.txt
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+  # Only an explicit VERSION change on main releases via CI.
+  release:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test.outputs.release_version != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      version: ${{ needs.test.outputs.release_version }}

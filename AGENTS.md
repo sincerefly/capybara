@@ -1,0 +1,28 @@
+# Working on capybara
+
+## Layout
+
+- `main.go`: signals and exit code only.
+- `internal/cli`: cobra commands, generated from `style.All()`; option precedence is flag > `BORDER_*` env > `config.toml` > default.
+- `internal/pipeline`: finds photos, reads exif, runs workers, saves. The only package that touches the user's files.
+- `internal/style`: one file per style; pure `Photo` in, `image.Image` out.
+- `internal/render`: canvas and text primitives shared by styles.
+- `internal/exif`: exiftool wrapper and per-maker fixes.
+- `internal/assets`: embedded fonts and logos.
+
+To add a style, implement `style.Style` in a new file and list it in `style.All()`.
+To add a camera logo, put the PNG in `internal/assets/logo` and its name in `assets.Logo`.
+
+## Checks
+
+`make lint test`. Exif tests are skipped without `exiftool` on the PATH.
+
+## Release
+
+1. Set `VERSION` to an unused `vMAJOR.MINOR.PATCH`, and merge it to `main`.
+2. CI runs; when it passes, it creates the tag and publishes the GitHub Release with binaries and `SHA256SUMS`.
+3. Watch it: `gh run watch`, then `gh release view "$(cat VERSION)"`.
+
+Pushes that leave `VERSION` unchanged never release. Pushing a `v*` tag on a
+`main` commit, or `gh workflow run release.yml --ref main -f version=v0.1.1`,
+also releases. Existing tags are never moved and releases never overwritten.

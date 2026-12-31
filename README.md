@@ -6,7 +6,7 @@
     </picture>
 </p>
 
-![](https://github.com/sincerefly/capybara/workflows/Build/badge.svg)
+[![CI](https://github.com/sincerefly/capybara/actions/workflows/ci.yml/badge.svg)](https://github.com/sincerefly/capybara/actions/workflows/ci.yml)
 [![Go Report Card](https://goreportcard.com/badge/github.com/sincerefly/capybara)](https://goreportcard.com/report/github.com/sincerefly/capybara)
 <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/license-MIT-_red.svg"></a>
 <a href="https://github.com/sincerefly/capybara/issues"><img src="https://img.shields.io/badge/contributions-welcome-brightgreen.svg?style=flat"></a>
@@ -15,17 +15,19 @@
 
 A convenient tool for adding borders, watermarks to images, with possible future additions such as format conversion, image compression, and more.
 
-**Node: The project is in its early development stage, so parameters and commands may be subject to change.**
+**Note: The project is in its early development stage, so parameters and commands may be subject to change.**
 
 ### Usage
 
-build binary from source
+Download a binary from [Releases](https://github.com/sincerefly/capybara/releases), or build from source with Go 1.27+
 
 ```bash
 $ git clone https://github.com/sincerefly/capybara
 $ cd capybara
-$ go build
+$ make build   # bin/capybara
 ```
+
+Every style except `simple` reads photo metadata with [exiftool](https://exiftool.org/), which must be on your PATH.
 
 ### Quick Start
 
@@ -100,22 +102,36 @@ Different styles support different parameters. Please refer to the documentation
 You can use `subcommand --help` to view the default parameters.
 
 ```bash
-$ ./capybara style text_bottom --help
+$ capybara style text_bottom --help
 Style: Footer text, with photo exif
 
 Usage:
-  style style text_bottom [flags]
+  capybara style text_bottom [flags]
 
 Flags:
-  -c, --color string           specify border color (default "white")
-      --container-height int   bottom text container height (default 300)
-  -h, --help                   help for text_bottom
-  -i, --input string           specify input folder (default "input")
-  -o, --output string          specify output folder (default "output")
-  -w, --width int              specify border width (default 100)
-      --without-subtitle       without subtitle
+  -c, --color string                    specify border color (default "white")
+      --container-height uint           bottom text container height (default 300)
+  -h, --help[=true|false]               help for text_bottom
+  -i, --input string                    specify input folder (default "input")
+  -o, --output string                   specify output folder (default "output")
+  -w, --width int                       specify border width (default 100)
+      --without-subtitle[=true|false]   without subtitle
 
 Global Flags:
-      --debug            enables detailed logging for debugging.
-      --no-parallelism   disables parallel processing, without goroutine.
+      --debug[=true|false]            enables detailed logging for debugging.
+      --no-parallelism[=true|false]   disables parallel processing, without goroutine.
 ```
+
+### Configuration
+
+Any option can also be set by environment variable, e.g. `BORDER_CONTAINER_HEIGHT=200`, or in a `config.toml`
+in the working directory, your home directory or `/etc/border`. Flags win over the environment, which wins over the file.
+
+```toml
+width = 200
+color = "AliceBlue"
+```
+
+### Development
+
+See [AGENTS.md](AGENTS.md) for the code layout, checks and release process.

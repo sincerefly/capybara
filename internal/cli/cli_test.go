@@ -1,0 +1,92 @@
+package cli
+
+import (
+	"bytes"
+	"image"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/disintegration/imaging"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// workspace enters an empty directory holding input/a.png (4x4), isolated from the user's config.
+func workspace(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("HOME", filepath.Join(dir, "home"))
+	require.NoError(t, os.Mkdir("input", 0o755))
+	require.NoError(t, imaging.Save(image.NewRGBA(image.Rect(0, 0, 4, 4)), "input/a.png"))
+}
+
+func run(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+	root := newRootCommand(func() {})
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetArgs(args)
+	err := root.ExecuteContext(t.Context())
+	return out.String(), err
+}
+
+func outputWidth(t *testing.T) int {
+	t.Helper()
+	img, err := imaging.Open("output/a.png")
+	require.NoError(t, err)
+	return img.Bounds().Dx()
+}
+
+func TestOptionPrecedence(t *testing.T) {
+	workspace(t)
+
+	_, err := run(t, "style", "simple")
+	require.NoError(t, err)
+	assert.Equal(t, 204, outputWidth(t), "default")
+
+	require.NoError(t, os.WriteFile("config.toml", []byte("width = 5\n"), 0o600))
+	_, err = run(t, "style", "simple")
+	require.NoError(t, err)
+	assert.Equal(t, 14, outputWidth(t), "config file over default")
+
+	t.Setenv("BORDER_WIDTH", "6")
+	_, err = run(t, "style", "simple")
+	require.NoError(t, err)
+	assert.Equal(t, 16, outputWidth(t), "environment over config file")
+
+	_, err = run(t, "style", "simple", "-w", "7")
+	require.NoError(t, err)
+	assert.Equal(t, 18, outputWidth(t), "flag over environment")
+}
+
+func TestInvalidInvocations(t *testing.T) {
+	workspace(t)
+	for _, args := range [][]string{
+		{"style", "nope"},
+		{"style", "simple", "--color", "nocolor"},
+		{"style", "simple", "--input", "missing"},
+	} {
+		_, err := run(t, args...)
+		assert.Error(t, err, args)
+	}
+
+	t.Setenv("BORDER_COLOR", "nocolor")
+	_, err := run(t, "style", "simple")
+	assert.ErrorContains(t, err, "color", "invalid environment value")
+
+	require.NoError(t, os.WriteFile("config.toml", []byte("width = = 5"), 0o600))
+	_, err = run(t, "style", "simple", "--color", "red")
+	assert.ErrorContains(t, err, "read config")
+}
+
+func TestVersion(t *testing.T) {
+	version = "v1.2.3"
+	t.Cleanup(func() { version = "" })
+	for _, arg := range []string{"version", "--version", "-v"} {
+		out, err := run(t, arg)
+		require.NoError(t, err)
+		assert.Contains(t, out, "capybara v1.2.3 (", arg)
+	}
+}

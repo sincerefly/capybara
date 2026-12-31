@@ -1,42 +1,41 @@
+// Command exifviewer prints every exif field of a photo.
+//
+//	bin/exifviewer input/nikon-z30.jpg
 package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
-	"path/filepath"
+	"slices"
 
-	"github.com/sincerefly/capybara/service/style/styles_common"
-	"github.com/sincerefly/capybara/structure/fileitem"
+	"github.com/barasher/go-exiftool"
 )
 
-/*
-	Usage
-		bin/exifviewer input/nikon-z30.jpg
-*/
-
 func main() {
-
-	args := os.Args[1:]
-
-	if len(args) == 0 {
-		fmt.Println("No arguments provided.")
-		fmt.Println("Usage: ./exifviewer input/photo.jpg")
+	if len(os.Args) != 2 {
+		fmt.Fprintln(os.Stderr, "Usage: exifviewer input/photo.jpg")
+		os.Exit(2)
 	}
+	if err := run(os.Args[1]); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
 
-	imgPath := args[0]
-
-	filename := filepath.Base(imgPath)
-	fi := fileitem.NewFileItem(filename)
-	fi.SetInnerPath(filepath.Dir(imgPath))
-
-	store := fileitem.NewFileItemStore()
-	store.Add(fi)
-	metas, err := styles_common.GetFilesMetaByStore(&store)
+func run(path string) error {
+	et, err := exiftool.NewExiftool()
 	if err != nil {
-		fmt.Println(err)
+		return err
 	}
+	defer func() { _ = et.Close() }()
 
-	for field, value := range metas[0].PrimitiveMeta().Fields {
-		fmt.Printf("[%s] %v\n", field, value)
+	meta := et.ExtractMetadata(path)[0]
+	if meta.Err != nil {
+		return meta.Err
 	}
+	for _, field := range slices.Sorted(maps.Keys(meta.Fields)) {
+		fmt.Printf("[%s] %v\n", field, meta.Fields[field])
+	}
+	return nil
 }

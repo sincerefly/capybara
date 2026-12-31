@@ -1,0 +1,106 @@
+// Package exif reads the photo metadata shown by the styles.
+package exif
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/barasher/go-exiftool"
+)
+
+// Info holds display-ready values. A tag missing from the photo is empty.
+type Info struct {
+	Make          string
+	Model         string
+	LensModel     string
+	FocalLength35 string // e.g. "70 mm"
+	Aperture      string
+	ShutterSpeed  string
+	ISO           string
+	CreateDate    string // e.g. "2024:05:21 06:22:58"
+}
+
+// Result is the outcome for one photo.
+type Result struct {
+	Info Info
+	Err  error
+}
+
+// Read extracts the metadata of paths, in order. It requires the exiftool binary.
+func Read(paths []string) (_ []Result, err error) {
+	et, err := exiftool.NewExiftool()
+	if err != nil {
+		return nil, fmt.Errorf("start exiftool (install it from https://exiftool.org/): %w", err)
+	}
+	defer func() { err = errors.Join(err, et.Close()) }()
+
+	results := make([]Result, len(paths))
+	for i, meta := range et.ExtractMetadata(paths...) {
+		results[i] = Result{Info: parse(meta), Err: meta.Err}
+	}
+	return results, nil
+}
+
+func parse(meta exiftool.FileMetadata) Info {
+	get := func(tag string) string {
+		value, err := meta.GetString(tag)
+		if err != nil {
+			return ""
+		}
+		return value
+	}
+	info := Info{
+		Make:          get("Make"),
+		Model:         get("Model"),
+		LensModel:     get("LensModel"),
+		FocalLength35: get("FocalLengthIn35mmFormat"),
+		Aperture:      get("Aperture"),
+		ShutterSpeed:  get("ShutterSpeed"),
+		ISO:           get("ISO"),
+		CreateDate:    get("CreateDate"),
+	}
+	if strings.Contains(strings.ToUpper(info.Make), "NIKON") {
+		fixNikon(&info, meta)
+	}
+	return info
+}
+
+// fixNikon shortens the maker name and derives the 35mm focal length, which
+// some Nikon bodies omit, from the scale factor.
+func fixNikon(info *Info, meta exiftool.FileMetadata) {
+	if info.Make == "NIKON CORPORATION" {
+		info.Make = "NIKON"
+	}
+	if info.FocalLength35 != "" {
+		return
+	}
+	focalText, err := meta.GetString("FocalLength")
+	if err != nil {
+		return
+	}
+	number, _, _ := strings.Cut(focalText, " ")
+	focal, err := strconv.ParseFloat(number, 64)
+	if err != nil {
+		return
+	}
+	if scale, err := meta.GetFloat("ScaleFactor35efl"); err == nil {
+		info.FocalLength35 = strconv.Itoa(int(focal*scale)) + " mm"
+	}
+}
+
+// Exposure formats the shooting parameters, e.g. "70mm f/4.0 1/800s ISO250".
+func (i Info) Exposure() string {
+	focal := strings.ReplaceAll(i.FocalLength35, " ", "")
+	return fmt.Sprintf("%s f/%s %ss ISO%s", focal, i.Aperture, i.ShutterSpeed, i.ISO)
+}
+
+// Taken parses CreateDate.
+func (i Info) Taken() (time.Time, error) {
+	if i.CreateDate == "" {
+		return time.Time{}, errors.New("photo has no CreateDate")
+	}
+	return time.Parse("2006:01:02 15:04:05", i.CreateDate)
+}
