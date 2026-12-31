@@ -73,7 +73,7 @@ func File(ctx context.Context, source, target string, opts Options) error {
 		quality := strconv.FormatFloat(opts.Quality, 'f', -1, 64)
 		return tool.Run(exec.CommandContext(ctx, slimdeer.Name, source, "-o", target, "--target", quality))
 	case isPNG(source):
-		return tool.Run(exec.CommandContext(ctx, oxipng.Name, "-q", "--out", target, source))
+		return tool.Run(exec.CommandContext(ctx, oxipng.Name, "-q", "-o", "4", "--out", target, source))
 	default:
 		return tool.Run(exec.CommandContext(ctx, jpegtran.Name, "-copy", "none", "-optimize", "-progressive", "-outfile", target, source))
 	}
