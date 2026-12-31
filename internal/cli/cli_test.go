@@ -81,6 +81,34 @@ func TestInvalidInvocations(t *testing.T) {
 	assert.ErrorContains(t, err, "read config")
 }
 
+func TestStarTrailOptions(t *testing.T) {
+	workspace(t)
+	_, err := run(t, "startrail")
+	require.NoError(t, err)
+	assert.FileExists(t, "startrail.jpg", "default")
+
+	// Top-level options belong to the styles, whose output is a folder.
+	config := "output = \"folder\"\n[startrail]\noutput = \"file.png\"\n"
+	require.NoError(t, os.WriteFile("config.toml", []byte(config), 0o600))
+	t.Setenv("BORDER_OUTPUT", "folder")
+	_, err = run(t, "startrail")
+	require.NoError(t, err)
+	assert.FileExists(t, "file.png", "config table")
+
+	t.Setenv("BORDER_STARTRAIL_OUTPUT", "env.png")
+	_, err = run(t, "startrail")
+	require.NoError(t, err)
+	assert.FileExists(t, "env.png", "environment over config file")
+
+	_, err = run(t, "startrail", "-o", "flag.png")
+	require.NoError(t, err)
+	assert.FileExists(t, "flag.png", "flag over environment")
+
+	t.Setenv("BORDER_STARTRAIL_DECAY", "1.5")
+	_, err = run(t, "startrail")
+	assert.ErrorContains(t, err, "decay")
+}
+
 func TestVersion(t *testing.T) {
 	version = "v1.2.3"
 	t.Cleanup(func() { version = "" })

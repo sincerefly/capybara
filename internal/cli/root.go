@@ -39,26 +39,35 @@ func newRootCommand(enableDebug func()) *cobra.Command {
 	root.PersistentFlags().BoolVar(&debug, "debug", false, "enables detailed logging for debugging.")
 	root.PersistentFlags().BoolVar(&sequential, "no-parallelism", false, "disables parallel processing, without goroutine.")
 
-	styles := &cobra.Command{
-		Use:   "style",
-		Short: "To batch add borders to images.",
-		Args:  cobra.NoArgs,
-		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
-		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
-			if err := applyConfig(cmd.Flags()); err != nil {
+	// prepare must run before any command that has options.
+	prepare := func(table string) func(*cobra.Command, []string) error {
+		return func(cmd *cobra.Command, _ []string) error {
+			if err := applyConfig(cmd, table); err != nil {
 				return err
 			}
 			if debug {
 				enableDebug()
 			}
 			return nil
-		},
+		}
+	}
+
+	styles := &cobra.Command{
+		Use:   "style",
+		Short: "To batch add borders to images.",
+		Args:  cobra.NoArgs,
+		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+
+		PersistentPreRunE: prepare(""),
 	}
 	for _, s := range style.All() {
 		styles.AddCommand(newStyleCommand(s, &sequential))
 	}
 
-	root.AddCommand(styles, &cobra.Command{
+	trail := newStarTrailCommand(&sequential)
+	trail.PreRunE = prepare("startrail")
+
+	root.AddCommand(styles, trail, &cobra.Command{
 		Use:   "version",
 		Short: "Print the version number",
 		Args:  cobra.NoArgs,

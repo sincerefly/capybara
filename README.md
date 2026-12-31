@@ -27,7 +27,7 @@ $ cd capybara
 $ make build   # bin/capybara
 ```
 
-Every style except `simple` reads photo metadata with [exiftool](https://exiftool.org/), which must be on your PATH.
+`startrail --sort time` and every style except `simple` read photo metadata with [exiftool](https://exiftool.org/), which must be on your PATH.
 
 ### Quick Start
 
@@ -95,6 +95,26 @@ $ capybara style durian
   </tr>
 </table>
 
+### Star Trails
+
+Stack photos taken from a fixed tripod into a single star trail photo. The brightest pixels win, compared by luminance.
+
+```bash
+# full trails
+$ capybara startrail -i input -o startrail.jpg
+
+# comet-like trails, fading to half brightness after 100 photos
+$ capybara startrail -i input -o startrail.jpg --decay 0.993
+```
+
+`--decay` is the share of brightness an older star keeps at every new photo. To halve it after N photos, use `0.5^(1/N)`:
+0.986 for 50 photos, 0.993 for 100, 0.998 for 300. The default, 1, never fades.
+
+Photos are stacked by file name, `IMG_2` before `IMG_10`. If the camera counter wrapped from 9999 to 0001, use
+`--sort time` to follow the shooting time instead; it requires exiftool. The order only matters when trails fade.
+
+All photos must have the same size, and the output must be outside the input folder.
+
 ### Help
 
 Different styles support different parameters. Please refer to the documentation for details
@@ -130,7 +150,12 @@ in the working directory, your home directory or `/etc/border`. Flags win over t
 ```toml
 width = 200
 color = "AliceBlue"
+
+[startrail]
+decay = 0.993
 ```
+
+`startrail` reads its options from its own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
 
 ### Development
 

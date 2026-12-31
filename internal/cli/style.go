@@ -24,27 +24,35 @@ func newStyleCommand(s style.Style, sequential *bool) *cobra.Command {
 		Short: spec.Summary,
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			opts.Workers = min(maxWorkers, runtime.GOMAXPROCS(0))
-			if *sequential {
-				opts.Workers = 1
-			}
-
-			var attrs []any
-			cmd.LocalNonPersistentFlags().VisitAll(func(f *pflag.Flag) {
-				attrs = append(attrs, f.Name, f.Value.String())
-			})
-			slog.Debug("parameter", attrs...)
-
-			start := time.Now()
-			if err := pipeline.Run(cmd.Context(), opts, s); err != nil {
-				return err
-			}
-			slog.Info("finished", "cost", time.Since(start).Round(time.Millisecond))
-			return nil
+			opts.Workers = workers(*sequential)
+			return runLogged(cmd, func() error { return pipeline.Run(cmd.Context(), opts, s) })
 		},
 	}
 	cmd.Flags().StringVarP(&opts.Input, "input", "i", "input", "specify input folder")
 	cmd.Flags().StringVarP(&opts.Output, "output", "o", "output", "specify output folder")
 	s.BindFlags(cmd.Flags())
 	return cmd
+}
+
+func workers(sequential bool) int {
+	if sequential {
+		return 1
+	}
+	return min(maxWorkers, runtime.GOMAXPROCS(0))
+}
+
+// runLogged logs the options of cmd, then how long run took.
+func runLogged(cmd *cobra.Command, run func() error) error {
+	var attrs []any
+	cmd.LocalNonPersistentFlags().VisitAll(func(f *pflag.Flag) {
+		attrs = append(attrs, f.Name, f.Value.String())
+	})
+	slog.Debug("parameter", attrs...)
+
+	start := time.Now()
+	if err := run(); err != nil {
+		return err
+	}
+	slog.Info("finished", "cost", time.Since(start).Round(time.Millisecond))
+	return nil
 }
