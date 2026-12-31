@@ -29,9 +29,33 @@ type Result struct {
 	Err  error
 }
 
+// tags lists what parse reads and, as exiftool calculates some of it, every tag
+// that may go into those calculations. A missing one silently changes results.
+var tags = []string{
+	"Make", "Model", "LensModel", "FocalLengthIn35mmFormat", "FocalLength", "CreateDate",
+	// Aperture
+	"Aperture", "FNumber", "ApertureValue",
+	// ShutterSpeed
+	"ShutterSpeed", "ExposureTime", "ShutterSpeedValue", "BulbDuration",
+	// ISO
+	"ISO", "BaseISO", "CameraISO", "AutoISO",
+	// ScaleFactor35efl
+	"ScaleFactor35efl", "DigitalZoom", "ZoomSourceWidth", "ZoomTargetWidth", "SensorSize",
+	"FocalPlaneDiagonal", "FocalPlaneXSize", "FocalPlaneYSize",
+	"FocalPlaneResolutionUnit", "FocalPlaneXResolution", "FocalPlaneYResolution",
+	"ExifImageWidth", "ExifImageHeight", "CanonImageWidth", "CanonImageHeight", "ImageWidth", "ImageHeight",
+}
+
 // Read extracts the metadata of paths, in order. It requires the exiftool binary.
+//
+// Tags not needed are ignored: photos retouched in Camera Raw can hold thousands,
+// which take exiftool longer to handle than everything else. Versions before
+// 12.43 do not know IgnoreTags and read everything.
 func Read(paths []string) (_ []Result, err error) {
-	et, err := exiftool.NewExiftool()
+	et, err := exiftool.NewExiftool(
+		exiftool.Api("IgnoreTags=all"),
+		exiftool.Api("RequestTags="+strings.Join(tags, ",")),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("start exiftool (install it from https://exiftool.org/): %w", err)
 	}
