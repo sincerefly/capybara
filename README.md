@@ -27,11 +27,17 @@ $ cd capybara
 $ make build   # bin/capybara
 ```
 
-`startrail --sort time` and every style except `simple` read photo metadata with [exiftool](https://exiftool.org/), which must be on your PATH.
+[exiftool](https://exiftool.org/) is required, to read and keep photo metadata. Version 12.43 or later is recommended, as
+older ones are slow on photos retouched in Camera Raw.
+
+```bash
+$ brew install exiftool                      # macOS
+$ sudo apt install libimage-exiftool-perl    # Debian, Ubuntu
+```
 
 Photos in other color spaces, such as the Display P3 of iPhones, are converted to sRGB.
 
-With exiftool installed, saved photos keep the shooting information of the original, such as camera, lens and time.
+Saved photos keep the shooting information of the original, such as camera, lens and time.
 **The location is removed** unless you pass `--keep-gps`. Camera and lens serial numbers are always removed.
 Maker notes and XMP are never copied, as they may hold either.
 
@@ -117,7 +123,7 @@ $ capybara startrail -i input -o startrail.jpg --decay 0.993
 0.986 for 50 photos, 0.993 for 100, 0.998 for 300. The default, 1, never fades.
 
 Photos are stacked by file name, `IMG_2` before `IMG_10`. If the camera counter wrapped from 9999 to 0001, use
-`--sort time` to follow the shooting time instead; it requires exiftool. The order only matters when trails fade.
+`--sort time` to follow the shooting time instead. The order only matters when trails fade.
 
 The result gets the shooting information of the first photo, except its exposure time.
 

@@ -1,9 +1,11 @@
-// Package exif reads the photo metadata shown by the styles.
+// Package exif reads the photo metadata shown by the styles, and copies it to
+// saved photos. It requires the exiftool binary, see Check.
 package exif
 
 import (
 	"errors"
 	"fmt"
+	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -46,7 +48,18 @@ var tags = []string{
 	"ExifImageWidth", "ExifImageHeight", "CanonImageWidth", "CanonImageHeight", "ImageWidth", "ImageHeight",
 }
 
-// Read extracts the metadata of paths, in order. It requires the exiftool binary.
+// Check returns an error explaining how to install exiftool if it is not on the PATH.
+func Check() error {
+	if _, err := exec.LookPath("exiftool"); err != nil {
+		return fmt.Errorf(`exiftool is required: %w
+  macOS:          brew install exiftool
+  Debian/Ubuntu:  sudo apt install libimage-exiftool-perl
+  others:         https://exiftool.org/`, err)
+	}
+	return nil
+}
+
+// Read extracts the metadata of paths, in order.
 //
 // Tags not needed are ignored: photos retouched in Camera Raw can hold thousands,
 // which take exiftool longer to handle than everything else. Versions before
@@ -57,7 +70,7 @@ func Read(paths []string) (_ []Result, err error) {
 		exiftool.Api("RequestTags="+strings.Join(tags, ",")),
 	)
 	if err != nil {
-		return nil, fmt.Errorf("start exiftool (install it from https://exiftool.org/): %w", err)
+		return nil, fmt.Errorf("start exiftool: %w", err)
 	}
 	defer func() { err = errors.Join(err, et.Close()) }()
 

@@ -16,7 +16,7 @@ To add a camera logo, put the PNG in `internal/assets/logo` and its name in `ass
 
 ## Checks
 
-`make lint test`. Exif tests are skipped without `exiftool` on the PATH.
+`make lint test`. Tests need `exiftool` on the PATH.
 
 ## Release
 

@@ -48,6 +48,9 @@ func StarTrail(ctx context.Context, opts StarTrailOptions) error {
 	if !isPhoto(opts.Output) {
 		return fmt.Errorf("output %q must be a file ending in %s", opts.Output, strings.Join(extensions, ", "))
 	}
+	if err := exif.Check(); err != nil {
+		return err
+	}
 	paths, err := find(opts.Input)
 	if err != nil {
 		return fmt.Errorf("load input folder: %w", err)
@@ -102,10 +105,9 @@ func StarTrail(ctx context.Context, opts StarTrailOptions) error {
 	if err != nil {
 		return err
 	}
-	if err := save(img, opts.Output); err != nil {
+	if err := save(img, paths[0], opts.Output, exif.CopyOptions{KeepGPS: opts.KeepGPS, Stacked: true}); err != nil {
 		return err
 	}
-	exifCopier(exif.CopyOptions{KeepGPS: opts.KeepGPS, Stacked: true})(paths[0], opts.Output, img.Rect.Size())
 	slog.Info("saved", "path", opts.Output)
 	return nil
 }

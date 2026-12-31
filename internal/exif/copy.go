@@ -18,14 +18,8 @@ type CopyOptions struct {
 	Stacked bool
 }
 
-// Installed reports whether the exiftool binary is on the PATH.
-func Installed() bool {
-	_, err := exec.LookPath("exiftool")
-	return err == nil
-}
-
 // Copy copies the shooting information of the photo source to target, an
-// upright sRGB photo rendered from it. It requires the exiftool binary.
+// upright sRGB photo rendered from it.
 //
 // Only standard exif is copied, without serial numbers, which would link photos
 // to the same camera. Maker notes and XMP are not copied: they may hold serial

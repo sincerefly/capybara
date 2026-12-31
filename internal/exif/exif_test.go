@@ -1,7 +1,6 @@
 package exif
 
 import (
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -46,9 +45,6 @@ func TestTaken(t *testing.T) {
 }
 
 func TestRead(t *testing.T) {
-	if _, err := exec.LookPath("exiftool"); err != nil {
-		t.Skip("exiftool is not installed")
-	}
 	results, err := Read([]string{"missing.jpg", "../../input/nikon-z30.jpg"})
 	require.NoError(t, err)
 	require.Len(t, results, 2)
@@ -60,9 +56,6 @@ func TestRead(t *testing.T) {
 }
 
 func TestReadMatchesFullExtraction(t *testing.T) {
-	if _, err := exec.LookPath("exiftool"); err != nil {
-		t.Skip("exiftool is not installed")
-	}
 	paths, err := filepath.Glob("../../input/*.jpg")
 	require.NoError(t, err)
 	require.NotEmpty(t, paths)

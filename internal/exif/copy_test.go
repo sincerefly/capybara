@@ -34,9 +34,6 @@ func gpsTags(fields map[string]any) (tags []string) {
 }
 
 func TestCopy(t *testing.T) {
-	if !Installed() {
-		t.Skip("exiftool is not installed")
-	}
 	// Characters with a meaning to exiftool.
 	dir := filepath.Join(t.TempDir(), "-100%d #1")
 	require.NoError(t, os.Mkdir(dir, 0o755))
