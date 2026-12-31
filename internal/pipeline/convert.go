@@ -17,7 +17,7 @@ import (
 type ConvertOptions struct {
 	Inputs  []string // folders or photos
 	Output  string   // folder
-	To      string   // format, see compress.ParseFormat; not for Resize
+	To      string   // format, see compress.ParseFormat, or compress.AutoName; not for Resize
 	Size    compress.Size
 	Quality float64 // SSIMULACRA2 score to keep, 0 to 100, except for PNG
 	KeepGPS bool    // keep the location along with the other shooting information
@@ -28,6 +28,9 @@ type ConvertOptions struct {
 // and in another size if opts.Size says so. Photos that already have the format
 // and size keep their image data. Like Run, it continues after failures.
 func Convert(ctx context.Context, opts ConvertOptions) error {
+	if strings.EqualFold(opts.To, compress.AutoName) {
+		return convert(ctx, opts, compress.AutoName, convertExtensions...)
+	}
 	to, err := compress.ParseFormat(opts.To)
 	if err != nil {
 		return err
@@ -43,7 +46,8 @@ func Resize(ctx context.Context, opts ConvertOptions) error {
 	return convert(ctx, opts, "", ".jpg", ".jpeg", ".png", ".webp", ".avif")
 }
 
-// convert saves photos as to, or if that is empty, in their own format.
+// convert saves photos as to, or if that is empty, in their own format, or in
+// the best one if it is compress.AutoName.
 func convert(ctx context.Context, opts ConvertOptions, to compress.Format, extensions ...string) error {
 	if err := checkQuality(opts.Quality); err != nil {
 		return err
@@ -62,7 +66,8 @@ func convert(ctx context.Context, opts ConvertOptions, to compress.Format, exten
 	type job struct {
 		photo
 		from   compress.Format
-		method *compress.Method // nil to copy
+		method *compress.Method // nil to copy, or if auto is set
+		auto   *compress.Auto
 	}
 	jobs := make([]job, len(photos))
 	var methods []compress.Method
@@ -70,6 +75,14 @@ func convert(ctx context.Context, opts ConvertOptions, to compress.Format, exten
 	for i := range photos {
 		p := &photos[i]
 		from, to := compress.FormatOf(p.source), to
+		if to == compress.AutoName {
+			workers = min(workers, maxLossyWorkers)
+			p.target = strings.TrimSuffix(p.target, filepath.Ext(p.target)) // extension to be chosen
+			auto := compress.ChooseAuto(p.source)
+			jobs[i] = job{photo: *p, from: from, auto: &auto}
+			methods = append(methods, auto.Method())
+			continue
+		}
 		if to == "" {
 			if to = from; to == compress.HEIC {
 				return fmt.Errorf("%s is a HEIC photo, which can only be saved in another format; use convert", p.source)
@@ -97,28 +110,37 @@ func convert(ctx context.Context, opts ConvertOptions, to compress.Format, exten
 
 	var before, after atomic.Int64
 	err = forEach(ctx, workers, jobs, func(j job) error {
-		copied := j.method == nil
-		from, to, err := saveTo(j.source, j.target, func() error {
-			if !copied {
-				err := j.method.Run(ctx, j.source, j.target, compress.Options{Quality: opts.Quality, Size: opts.Size})
-				if copied = errors.Is(err, compress.ErrUnchanged); err != nil && !copied {
-					return err
-				}
+		copied := j.method == nil && j.auto == nil
+		how := compress.Options{Quality: opts.Quality, Size: opts.Size}
+		target, from, to, err := saveTo(j.source, j.target, func() (target string, err error) {
+			target = j.target
+			switch {
+			case j.auto != nil:
+				// The dot keeps names like a.b.heic whole.
+				target, err = j.auto.Run(ctx, j.target+".", how)
+			case j.method != nil:
+				err = j.method.Run(ctx, j.source, j.target, how)
+			}
+			if copied = copied || errors.Is(err, compress.ErrUnchanged); err != nil && !copied {
+				return target, err
 			}
 			switch {
 			case copied:
-				return copyPhoto(j.source, j.target, opts.KeepGPS)
+				if j.auto != nil {
+					target = j.target + j.from.Extension()
+				}
+				return target, copyPhoto(j.source, target, opts.KeepGPS)
 			case j.from == compress.SVG: // a drawing
-				return nil
+				return target, nil
 			}
-			return exif.CopyUpright(j.source, j.target, opts.KeepGPS)
+			return target, exif.CopyUpright(j.source, target, opts.KeepGPS)
 		})
 		if err != nil {
 			return fmt.Errorf("%s: %w", j.source, err)
 		}
 		before.Add(from)
 		after.Add(to)
-		attrs := []any{"path", j.target, "size", sizeChange(from, to)}
+		attrs := []any{"path", target, "size", sizeChange(from, to)}
 		if copied {
 			attrs = append(attrs, "note", "copied, as it needs no change")
 		}
@@ -131,27 +153,28 @@ func convert(ctx context.Context, opts ConvertOptions, to compress.Format, exten
 	return err
 }
 
-// saveTo runs save, which creates target, and returns the sizes of source and
-// target. It leaves no target if save fails, as that may still hold the location.
-func saveTo(source, target string, save func() error) (from, to int64, err error) {
+// saveTo runs save, which creates target or the file it returns, and returns
+// that file and the sizes of source and it. It leaves no file if save fails, as
+// that may still hold the location.
+func saveTo(source, target string, save func() (string, error)) (saved string, from, to int64, err error) {
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return 0, 0, err
+		return "", 0, 0, err
 	}
 	defer func() {
-		if err != nil {
-			_ = os.Remove(target)
+		if err != nil && saved != "" {
+			_ = os.Remove(saved)
 		}
 	}()
-	if err := save(); err != nil {
-		return 0, 0, err
+	if saved, err = save(); err != nil {
+		return saved, 0, 0, err
 	}
 	before, err := os.Stat(source)
 	if err != nil {
-		return 0, 0, err
+		return saved, 0, 0, err
 	}
-	after, err := os.Stat(target)
+	after, err := os.Stat(saved)
 	if err != nil {
-		return 0, 0, err
+		return saved, 0, 0, err
 	}
-	return before.Size(), after.Size(), nil
+	return saved, before.Size(), after.Size(), nil
 }

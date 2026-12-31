@@ -172,19 +172,28 @@ Save photos as JPEG, PNG, WebP or AVIF. HEIC, the format of iPhones, and SVG can
 $ capybara convert -i input -o output --to jpeg
 $ capybara convert -i input -o output --to avif --quality 90
 
+# JPEG or PNG, whichever is smaller for each picture
+$ capybara convert -i input -o output --to auto
+
 # resize in the same step, see below; SVG is drawn at that size and stays sharp
 $ capybara convert logo.svg --to png --width 1024
 ```
 
 AVIF is the smallest and takes the longest, up to half a minute per photo. WebP opens in more programs, and JPEG
-everywhere. PNG keeps every pixel, so photos get very large. `--quality` works as for `compress`.
+everywhere. PNG keeps every pixel, so photos get very large. `--quality` works as for `compress`; JPEG cannot always
+reach it for screenshots and charts.
+
+`auto` is for files that must open everywhere: it saves photos as JPEG, and usually charts, icons and screenshots as PNG
+with fewer colors, by trying both. Transparent pictures become PNG. JPEG and PNG files that would hardly get smaller are
+copied. If size matters most, use `avif`: it is nearly always the smallest, whatever the picture.
 
 Photos that already have the format and size are copied. Transparent areas become white in JPEG. Only the first picture of
 HEIC and AVIF files with several is saved, and animated WebP is not supported. Shooting information is handled as described above, color profiles are kept
 or converted to sRGB, and HDR gain maps are removed.
 
 ```bash
-$ brew install heydeer/tap/slimdeer    # to JPEG, WebP and AVIF
+$ brew install heydeer/tap/slimdeer    # to JPEG, WebP, AVIF and auto
+$ brew install jpeg-turbo              # to JPEG and auto
 $ brew install oxipng                  # to PNG
 $ brew install libheif webp librsvg    # from HEIC and AVIF, from WebP, and from SVG
 ```

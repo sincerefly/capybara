@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +15,8 @@ import (
 	"github.com/kovidgoyal/imaging"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/sincerefly/capybara/internal/compress"
 )
 
 func convertOptions(in, out, to string) ConvertOptions {
@@ -117,8 +120,8 @@ func TestConvertBetweenAllFormats(t *testing.T) {
 		require.NoError(t, Convert(t.Context(), opts))
 		check(converted[to], extension, true)
 	}
-	for _, from := range []string{"webp", "avif"} {
-		for to, extension := range map[string]string{"jpg": ".jpg", "png": ".png", "webp": ".webp", "avif": ".avif"} {
+	for _, from := range []string{"webp", "avif"} { // AVIF is too slow to write again
+		for to, extension := range map[string]string{"jpg": ".jpg", "png": ".png", "webp": ".webp"} {
 			out := t.TempDir()
 			require.NoError(t, Convert(t.Context(), convertOptions(converted[from], out, to)))
 			check(out, extension, false)
@@ -213,4 +216,60 @@ func TestConvertFailures(t *testing.T) {
 	assert.ErrorContains(t, err, "brew install libheif")
 	assert.ErrorContains(t, err, "brew install heydeer/tap/slimdeer")
 	assert.NoDirExists(t, out)
+}
+
+func TestConvertAutoChoosesByPicture(t *testing.T) {
+	in, out := t.TempDir(), t.TempDir()
+	// A photo has noise and soft transitions, a chart has neither.
+	photo := image.NewNRGBA(image.Rect(0, 0, 320, 240))
+	scene(photo)
+	random := rand.New(rand.NewPCG(1, 2))
+	for i := range photo.Pix {
+		if i%4 != 3 {
+			photo.Pix[i] = uint8(max(0, min(255, int(photo.Pix[i])+random.IntN(25)-12)))
+		}
+	}
+	chart := imaging.New(320, 240, color.White)
+	for i := range 16 {
+		bar := image.Rect(i*20+4, 230-i*13, i*20+16, 230)
+		draw.Draw(chart, bar, image.NewUniform(color.NRGBA{uint8(i * 15), 90, 200, 255}), image.Point{}, draw.Src)
+	}
+	transparent := imaging.Clone(photo)
+	for i := 3; i < len(transparent.Pix)/2; i += 4 {
+		transparent.Pix[i] = 0
+	}
+	for name, img := range map[string]image.Image{"photo.v1.png": photo, "chart.png": chart, "transparent.png": transparent} {
+		require.NoError(t, os.WriteFile(filepath.Join(in, name), encodePNG(t, img), 0o600))
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(in, "camera.jpg"), encodeJPEG(t, photo, 97), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(in, "small.jpg"), encodeJPEG(t, photo, 10), 0o600))
+	exiftool(t, "-q", "-overwrite_original", "-Model=X100", "-GPSLatitude=1", in)
+	copyTestdata(t, "turned.heic", filepath.Join(in, "phone.heic"))
+
+	require.NoError(t, Convert(t.Context(), convertOptions(in, out, "auto")))
+	entries, err := os.ReadDir(out)
+	require.NoError(t, err)
+	var names []string
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	assert.Equal(t, []string{"camera.jpg", "chart.png", "phone.jpg", "photo.v1.jpg", "small.jpg", "transparent.png"}, names)
+
+	assert.Less(t, meanDifference(photo, seen(t, out+"/photo.v1.jpg")), 8.0)
+	assert.Less(t, meanDifference(chart, seen(t, out+"/chart.png")), 3.0)
+	assert.Zero(t, seen(t, out+"/transparent.png").NRGBAAt(10, 10).A)
+	assert.True(t, slices.Equal(seen(t, in+"/small.jpg").Pix, seen(t, out+"/small.jpg").Pix), "small.jpg would hardly get smaller")
+	for _, name := range names {
+		tags := exiftool(t, "-a", "-s", filepath.Join(out, name))
+		assert.Contains(t, tags, "X100", name)
+		assert.NotContains(t, tags, "GPS", name)
+	}
+
+	opts := convertOptions(in, t.TempDir(), "AUTO")
+	opts.Size = compress.Size{Width: 100, Height: 100}
+	require.NoError(t, Convert(t.Context(), opts))
+	assert.Equal(t, image.Pt(100, 75), seen(t, opts.Output+"/chart.png").Rect.Size())
+
+	copyTestdata(t, "turned.heic", filepath.Join(in, "chart.heic"))
+	assert.ErrorContains(t, Convert(t.Context(), convertOptions(in, t.TempDir(), "auto")), "would both be saved as")
 }

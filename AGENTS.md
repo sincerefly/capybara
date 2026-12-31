@@ -19,7 +19,7 @@ To add a camera logo, put the PNG in `internal/assets/logo` and its name in `ass
 
 ## Checks
 
-`make lint test`. Tests need `exiftool`, `slimdeer`, `jpegtran`, `oxipng`, `heif-convert`, `dwebp` and `rsvg-convert` on the PATH; CI installs them
+`make lint test`. Tests need `exiftool`, `slimdeer`, `jpegtran`, `cjpeg`, `oxipng`, `heif-convert`, `dwebp` and `rsvg-convert` on the PATH; CI installs them
 with `.github/scripts/install-tools.sh`.
 
 ## Release

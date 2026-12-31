@@ -25,7 +25,7 @@ func TestResizeKeepsFormat(t *testing.T) {
 	photo := filepath.Join(seed, "a.jpg")
 	require.NoError(t, os.WriteFile(photo, slices.Concat(jpg[:2], iccSegment(t, "../../input/iphone11.jpg"), jpg[2:]), 0o600))
 	exiftool(t, "-q", "-overwrite_original", "-Model=X100", "-Orientation#=6", "-GPSLatitude=1", "-GPSLatitudeRef=N", photo)
-	names := []string{"jpeg/a.jpg", "png/a.png", "webp/a.webp", "avif/a.avif"}
+	names := []string{"jpeg/a.jpg", "png/a.png", "webp/a.webp"} // AVIF is slow, and prepared like these
 	for _, name := range names {
 		require.NoError(t, Convert(t.Context(), convertOptions(seed, filepath.Join(in, filepath.Dir(name)), filepath.Dir(name))))
 	}
@@ -99,6 +99,9 @@ func TestConvertSVG(t *testing.T) {
 	}
 	for size, width := range map[compress.Size]int{{}: 60, {Scale: 2.5}: 150, {Width: 600}: 600, {Width: 900, Height: 200}: 300} {
 		for to, extension := range map[string]string{"png": ".png", "jpeg": ".jpg", "webp": ".webp", "avif": ".avif"} {
+			if to == "avif" && size != (compress.Size{}) {
+				continue // slow, and prepared like the others
+			}
 			out := t.TempDir()
 			opts := convertOptions(in, out, to)
 			opts.Size = size

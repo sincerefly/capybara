@@ -1,8 +1,11 @@
 package compress
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"image"
 	"image/color"
 	"os"
 	"os/exec"
@@ -48,20 +51,16 @@ var ErrUnchanged = errors.New("photo already has the format and size")
 // color profile of source or is in sRGB. PNG keeps every pixel unless resized,
 // other formats keep opts.Quality.
 func ChooseConversion(source string, to Format) Method {
-	m := Method{tools: []tool.Tool{slimdeer}}
-	encode := runSlimdeer
-	if to == PNG {
-		m.tools, encode = []tool.Tool{oxipng}, runOxipng
-	}
 	from := FormatOf(source)
-	decode := func(_ context.Context, source, _ string) (string, error) { return source, nil }
-	switch from {
-	case HEIC, AVIF:
-		m.tools, decode = append(m.tools, heifConvert), decodeHEIF
-	case WebP:
-		m.tools, decode = append(m.tools, dwebp), decodeWebP
-	case SVG:
-		m.tools = append(m.tools, rsvgConvert)
+	m := Method{tools: decoders(from)}
+	encode := runSlimdeer
+	switch to {
+	case PNG:
+		m.tools, encode = append(m.tools, oxipng), runOxipng
+	case JPEG:
+		m.tools = append(m.tools, tool.Cjpeg, slimdeer)
+	default:
+		m.tools = append(m.tools, slimdeer)
 	}
 	m.run = func(ctx context.Context, source, target string, opts Options) error {
 		dir, err := os.MkdirTemp("", "capybara-")
@@ -69,34 +68,154 @@ func ChooseConversion(source string, to Format) Method {
 			return err
 		}
 		defer func() { _ = os.RemoveAll(dir) }()
-		size := opts.Size
-		if from == SVG {
-			source, err = render(ctx, source, dir, size)
-			size = Size{} // done, and sharper than resizing pixels
-		} else {
-			source, err = decode(ctx, source, dir)
-		}
+		source, size, err := decode(ctx, source, dir, opts.Size)
 		if err != nil {
 			return err
 		}
-		// slimdeer does not turn PNG into JPEG, nor does oxipng read JPEG.
-		if !size.IsZero() || to == JPEG || to == PNG && FormatOf(source) != PNG || needsRedraw(source) {
-			drawn := filepath.Join(dir, "drawn.png")
-			if to == JPEG {
-				drawn = filepath.Join(dir, "drawn.jpg")
-			}
-			resized, err := draw(source, drawn, size)
-			if err != nil {
-				return err
-			}
-			if from == to && !resized {
-				return ErrUnchanged
-			}
-			source = drawn
+		prepared, resized, err := prepare(ctx, source, dir, to, size)
+		if err != nil {
+			return err
 		}
-		return encode(ctx, source, target, opts)
+		if from == to && !resized {
+			return ErrUnchanged
+		}
+		return encode(ctx, prepared, target, opts)
 	}
 	return m
+}
+
+// Auto saves a photo as whichever of JPEG and PNG is smaller at opts.Quality:
+// that depends on the picture, and both open everywhere.
+type Auto struct {
+	source  string
+	from    Format
+	formats []Format // to try
+}
+
+// ChooseAuto returns how to save source.
+func ChooseAuto(source string) Auto {
+	a := Auto{source, FormatOf(source), []Format{JPEG, PNG}}
+	if a.from == JPEG || a.from == HEIC {
+		a.formats = a.formats[:1] // from a camera: PNG would take long, and be several times larger
+	}
+	return a
+}
+
+// Method returns the tools for Check.
+func (a Auto) Method() Method {
+	return Method{tools: append(decoders(a.from), tool.Cjpeg, slimdeer)}
+}
+
+// Run saves the photo to target with the extension of the format chosen, and
+// returns that path. The result is like that of ChooseConversion.
+//
+// It returns ErrUnchanged if the photo is a JPEG or PNG that would hardly get
+// smaller, as that is not worth the loss.
+func (a Auto) Run(ctx context.Context, target string, opts Options) (string, error) {
+	source, err := filepath.Abs(a.source)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(source)
+	if err != nil {
+		return "", err
+	}
+	dir, err := os.MkdirTemp("", "capybara-")
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	source, size, err := decode(ctx, source, dir, opts.Size)
+	if err != nil {
+		return "", err
+	}
+	formats := a.formats
+	if len(formats) > 1 {
+		if transparent, err := isTransparent(source); err != nil {
+			return "", err
+		} else if transparent {
+			formats = []Format{PNG}
+		}
+	}
+
+	var best []byte
+	var chosen Format
+	changed := a.from != JPEG && a.from != PNG
+	for _, to := range formats {
+		prepared, resized, err := prepare(ctx, source, dir, to, size)
+		if err != nil {
+			return "", err
+		}
+		changed = changed || resized
+		result := filepath.Join(dir, "result"+to.Extension())
+		if err := runSlimdeer(ctx, prepared, result, opts); err != nil {
+			return "", err
+		}
+		data, err := os.ReadFile(result)
+		if err != nil {
+			return "", err
+		}
+		if best == nil || len(data) < len(best) {
+			best, chosen = data, to
+		}
+	}
+	if !changed && int64(len(best)) > info.Size()*95/100 {
+		return "", ErrUnchanged
+	}
+	target = strings.TrimSuffix(target, filepath.Ext(target)) + chosen.Extension()
+	return target, os.WriteFile(target, best, 0o644)
+}
+
+func isTransparent(path string) (bool, error) {
+	img, err := imaging.Open(path, imaging.ColorSpace(imaging.NO_CHANGE_OF_COLORSPACE))
+	if err != nil {
+		return false, err
+	}
+	return !imaging.IsOpaque(img), nil
+}
+
+// decoders returns the tools decode needs.
+func decoders(from Format) []tool.Tool {
+	switch from {
+	case HEIC, AVIF:
+		return []tool.Tool{heifConvert}
+	case WebP:
+		return []tool.Tool{dwebp}
+	case SVG:
+		return []tool.Tool{rsvgConvert}
+	}
+	return nil
+}
+
+// decode returns source if it is a JPEG or PNG, or else saves it to dir as a
+// PNG. It also returns the size still to be given to the photo.
+func decode(ctx context.Context, source, dir string, size Size) (string, Size, error) {
+	var err error
+	switch FormatOf(source) {
+	case HEIC, AVIF:
+		source, err = decodeHEIF(ctx, source, dir)
+	case WebP:
+		source, err = decodeWebP(ctx, source, dir)
+	case SVG:
+		source, err = render(ctx, source, dir, size)
+		size = Size{} // done, and sharper than resizing pixels
+	}
+	return source, size, err
+}
+
+// prepare returns a file that slimdeer, or oxipng for PNG, turns into a correct
+// result: the JPEG or PNG source, or a new file in dir.
+func prepare(ctx context.Context, source, dir string, to Format, size Size) (path string, resized bool, err error) {
+	// slimdeer does not turn PNG into JPEG or back, nor does oxipng read JPEG.
+	if size.IsZero() && to != JPEG && (to != PNG || FormatOf(source) == PNG) && !needsRedraw(source) {
+		return source, false, nil
+	}
+	drawn := filepath.Join(dir, "drawn-for-"+string(to)+".png")
+	if to == JPEG {
+		drawn = filepath.Join(dir, "drawn.jpg")
+	}
+	resized, err = draw(ctx, source, drawn, size)
+	return drawn, resized, err
 }
 
 // render saves an SVG file to dir as a PNG of the given size, or else of its own.
@@ -172,7 +291,7 @@ func isMistakenForSRGB(profile *icc.Profile) bool {
 // quality, upright and on white if target cannot be transparent. It converts
 // colors to sRGB unless slimdeer handles their profile, and reports whether size
 // made a difference.
-func draw(source, target string, size Size) (resized bool, err error) {
+func draw(ctx context.Context, source, target string, size Size) (resized bool, err error) {
 	options := []imaging.DecodeOption{imaging.ColorSpace(imaging.NO_CHANGE_OF_COLORSPACE)}
 	if FormatOf(target) == JPEG {
 		options = append(options, imaging.Background(color.White))
@@ -199,11 +318,31 @@ func draw(source, target string, size Size) (resized bool, err error) {
 			return false, err
 		}
 	}
-	if err := imaging.Save(photo.SingleFrame(), target, imaging.JPEGQuality(100)); err != nil {
+	if FormatOf(target) == JPEG {
+		err = saveJPEG(ctx, photo.SingleFrame(), target)
+	} else {
+		err = imaging.Save(photo.SingleFrame(), target)
+	}
+	if err != nil {
 		return false, err
 	}
 	if keepProfile {
 		return resized, exif.CopyProfile(source, target)
 	}
 	return resized, nil
+}
+
+// saveJPEG saves the opaque img in the best quality. Unlike image/jpeg, it keeps
+// the full resolution of colors: slimdeer compares its result with this file, so
+// it would not notice what is lost here.
+func saveJPEG(ctx context.Context, img image.Image, target string) error {
+	size := img.Bounds().Size()
+	pixels := imaging.Clone(img)
+	ppm := fmt.Appendf(make([]byte, 0, 32+3*size.X*size.Y), "P6 %d %d 255\n", size.X, size.Y)
+	for i := 0; i < len(pixels.Pix); i += 4 {
+		ppm = append(ppm, pixels.Pix[i:i+3]...)
+	}
+	cmd := exec.CommandContext(ctx, tool.Cjpeg.Name, "-quality", "100", "-sample", "1x1", "-outfile", target)
+	cmd.Stdin = bytes.NewReader(ppm)
+	return tool.Run(cmd)
 }

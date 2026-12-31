@@ -81,16 +81,19 @@ func Compress(ctx context.Context, opts CompressOptions) error {
 
 // compressPhoto returns the sizes of source and target.
 func compressPhoto(ctx context.Context, source, target string, method compress.Method, how compress.Options, keepGPS bool) (from, to int64, err error) {
-	from, to, err = saveTo(source, target, func() error {
+	_, from, to, err = saveTo(source, target, func() (string, error) {
 		if err := method.Run(ctx, source, target, how); err != nil {
-			return err
+			return target, err
 		}
-		return exif.Replace(source, target, keepGPS)
+		return target, exif.Replace(source, target, keepGPS)
 	})
 	if err != nil || to < from {
 		return from, to, err
 	}
-	return saveTo(source, target, func() error { return copyPhoto(source, target, keepGPS) })
+	_, from, to, err = saveTo(source, target, func() (string, error) {
+		return target, copyPhoto(source, target, keepGPS)
+	})
+	return from, to, err
 }
 
 // copyPhoto copies source to target, except for the metadata not kept.
