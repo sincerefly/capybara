@@ -1,10 +1,11 @@
-// Package pipeline applies a style to every photo of a folder.
+// Package pipeline applies a style to every photo of a folder, or stacks them into one.
 package pipeline
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -36,13 +37,17 @@ type job struct {
 // opts.Output. A photo that fails does not stop the others; all failures are
 // joined into the returned error.
 func Run(ctx context.Context, opts Options, s style.Style) error {
-	jobs, err := collect(opts.Input, opts.Output)
+	paths, err := find(opts.Input)
 	if err != nil {
 		return fmt.Errorf("load input folder: %w", err)
 	}
-	if len(jobs) == 0 {
+	if len(paths) == 0 {
 		slog.Warn("no photos found", "input", opts.Input)
 		return nil
+	}
+	jobs := make([]job, len(paths))
+	for i, path := range paths {
+		jobs[i] = job{source: filepath.Join(opts.Input, path), target: filepath.Join(opts.Output, path)}
 	}
 
 	if s.Spec().NeedsExif {
@@ -84,20 +89,24 @@ dispatch:
 	return errors.Join(append(errs, ctx.Err())...)
 }
 
-func collect(input, output string) ([]job, error) {
-	var jobs []job
+// find returns the photos below input, relative to it.
+func find(input string) ([]string, error) {
+	var paths []string
 	err := fs.WalkDir(os.DirFS(input), ".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() || !slices.Contains(extensions, strings.ToLower(filepath.Ext(path))) {
+		if entry.IsDir() || !isPhoto(path) {
 			return nil
 		}
-		path = filepath.FromSlash(path)
-		jobs = append(jobs, job{source: filepath.Join(input, path), target: filepath.Join(output, path)})
+		paths = append(paths, filepath.FromSlash(path))
 		return nil
 	})
-	return jobs, err
+	return paths, err
+}
+
+func isPhoto(path string) bool {
+	return slices.Contains(extensions, strings.ToLower(filepath.Ext(path)))
 }
 
 func process(j job, s style.Style) error {
@@ -112,12 +121,19 @@ func process(j job, s style.Style) error {
 	if err != nil {
 		return fmt.Errorf("render: %w", err)
 	}
-	if err := os.MkdirAll(filepath.Dir(j.target), 0o755); err != nil {
+	if err := save(out, j.target); err != nil {
 		return err
 	}
-	if err := imaging.Save(out, j.target); err != nil {
+	slog.Info("saved", "style", s.Spec().Name, "path", j.target)
+	return nil
+}
+
+func save(img image.Image, path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if err := imaging.Save(img, path); err != nil {
 		return fmt.Errorf("save image: %w", err)
 	}
-	slog.Info("saved", "style", s.Spec().Name, "path", j.target)
 	return nil
 }

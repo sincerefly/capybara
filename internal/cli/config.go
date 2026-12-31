@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 )
@@ -14,7 +15,10 @@ import (
 // applyConfig fills the flags not given on the command line from BORDER_*
 // environment variables, then from config.toml in the working directory, the
 // home directory or /etc/border.
-func applyConfig(flags *pflag.FlagSet) error {
+//
+// With a table, the flags of cmd itself are read from that table of the file
+// and from BORDER_<TABLE>_*; global flags always stay at the top level.
+func applyConfig(cmd *cobra.Command, table string) error {
 	v := viper.New()
 	v.SetConfigName("config")
 	v.SetConfigType("toml")
@@ -24,7 +28,7 @@ func applyConfig(flags *pflag.FlagSet) error {
 	}
 	v.AddConfigPath("/etc/border/")
 	v.SetEnvPrefix("border")
-	v.SetEnvKeyReplacer(strings.NewReplacer("-", "_"))
+	v.SetEnvKeyReplacer(strings.NewReplacer("-", "_", ".", "_"))
 	v.AutomaticEnv()
 
 	if err := v.ReadInConfig(); err == nil {
@@ -34,11 +38,16 @@ func applyConfig(flags *pflag.FlagSet) error {
 	}
 
 	var errs []error
+	flags, own := cmd.Flags(), cmd.LocalNonPersistentFlags()
 	flags.VisitAll(func(f *pflag.Flag) {
-		if f.Changed || f.Name == "help" || !v.IsSet(f.Name) {
+		key := f.Name
+		if table != "" && own.Lookup(f.Name) != nil {
+			key = table + "." + f.Name
+		}
+		if f.Changed || f.Name == "help" || !v.IsSet(key) {
 			return
 		}
-		if err := flags.Set(f.Name, v.GetString(f.Name)); err != nil {
+		if err := flags.Set(f.Name, v.GetString(key)); err != nil {
 			errs = append(errs, fmt.Errorf("config: %w", err))
 		}
 	})
