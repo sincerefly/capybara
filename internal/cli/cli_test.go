@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -116,5 +117,32 @@ func TestVersion(t *testing.T) {
 		out, err := run(t, arg)
 		require.NoError(t, err)
 		assert.Contains(t, out, "capybara v1.2.3 (", arg)
+	}
+}
+
+func TestKeepGPS(t *testing.T) {
+	if _, err := exec.LookPath("exiftool"); err != nil {
+		t.Skip("exiftool is not installed")
+	}
+	workspace(t)
+	output, err := exec.Command("exiftool", "-overwrite_original", "-GPSLatitude=1", "-GPSLatitudeRef=N", "input/a.png").CombinedOutput()
+	require.NoError(t, err, string(output))
+
+	for _, test := range []struct {
+		output string
+		args   []string
+	}{
+		{"output/a.png", []string{"style", "simple"}},
+		{"startrail.jpg", []string{"startrail"}},
+	} {
+		location := func(args ...string) string {
+			_, err := run(t, append(test.args, args...)...)
+			require.NoError(t, err)
+			out, err := exec.Command("exiftool", "-a", "-gps*", test.output).Output()
+			require.NoError(t, err)
+			return string(out)
+		}
+		assert.Empty(t, location(), test.output)
+		assert.Contains(t, location("--keep-gps"), "GPS Latitude", test.output)
 	}
 }

@@ -24,5 +24,6 @@ func newStarTrailCommand(sequential *bool) *cobra.Command {
 	cmd.Flags().StringVarP(&opts.Output, "output", "o", "startrail.jpg", "specify output file, outside the input folder")
 	cmd.Flags().Float64VarP(&opts.Decay, "decay", "d", 1, "brightness kept by older stars at every photo, 0 to 1; below 1 trails fade out")
 	cmd.Flags().StringVar(&opts.Sort, "sort", pipeline.SortName, `photo order: "name", or "time" to use the exif shooting time`)
+	bindKeepGPS(cmd, &opts.KeepGPS)
 	return cmd
 }

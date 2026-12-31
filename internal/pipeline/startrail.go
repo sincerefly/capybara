@@ -29,12 +29,14 @@ type StarTrailOptions struct {
 	Output  string // file
 	Decay   float64
 	Sort    string
+	KeepGPS bool // copy the location along with the other shooting information
 	Workers int
 }
 
 // StarTrail stacks every photo below opts.Input into the single photo
 // opts.Output. Unlike Run it stops at the first failure, as a missing photo
-// would leave a gap in the trails.
+// would leave a gap in the trails. The result gets the shooting information of
+// the first photo.
 func StarTrail(ctx context.Context, opts StarTrailOptions) error {
 	stack, err := startrail.New(opts.Decay)
 	if err != nil {
@@ -103,6 +105,7 @@ func StarTrail(ctx context.Context, opts StarTrailOptions) error {
 	if err := save(img, opts.Output); err != nil {
 		return err
 	}
+	exifCopier(exif.CopyOptions{KeepGPS: opts.KeepGPS, Stacked: true})(paths[0], opts.Output, img.Rect.Size())
 	slog.Info("saved", "path", opts.Output)
 	return nil
 }
