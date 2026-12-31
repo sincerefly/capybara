@@ -13,13 +13,19 @@
 [![codecov](https://codecov.io/gh/sincerefly/capybara/graph/badge.svg?token=D8RGT9H0TU)](https://codecov.io/gh/sincerefly/capybara)
 <img src="https://img.shields.io/github/repo-size/sincerefly/capybara?style=flat-square&color=328657" alt="Repo Size">
 
-A convenient tool for adding borders, watermarks to images, with possible future additions such as format conversion, image compression, and more.
+A command-line tool for photos: add borders and watermarks, compress, convert, resize, rotate, and stack star trails.
 
 **Note: The project is in its early development stage, so parameters and commands may be subject to change.**
 
 ### Usage
 
-Download a binary from [Releases](https://github.com/sincerefly/capybara/releases), or build from source with Go 1.27+
+Install capybara and every tool it uses with [Homebrew](https://brew.sh/), on macOS or Linux:
+
+```bash
+$ brew install sincerefly/tap/capybara
+```
+
+Or download a binary from [Releases](https://github.com/sincerefly/capybara/releases), or build from source with Go 1.27+:
 
 ```bash
 $ git clone https://github.com/sincerefly/capybara
@@ -27,8 +33,8 @@ $ cd capybara
 $ make build   # bin/capybara
 ```
 
-[exiftool](https://exiftool.org/) is required, to read and keep photo metadata. Version 12.43 or later is recommended, as
-older ones are slow on photos retouched in Camera Raw.
+Then install [exiftool](https://exiftool.org/), which is always required, to read and keep photo metadata. Version 12.43 or
+later is recommended, as older ones are slow on photos retouched in Camera Raw. Some commands below need more tools.
 
 ```bash
 $ brew install exiftool                      # macOS
