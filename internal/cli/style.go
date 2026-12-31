@@ -30,8 +30,13 @@ func newStyleCommand(s style.Style, sequential *bool) *cobra.Command {
 	}
 	cmd.Flags().StringVarP(&opts.Input, "input", "i", "input", "specify input folder")
 	cmd.Flags().StringVarP(&opts.Output, "output", "o", "output", "specify output folder")
+	bindKeepGPS(cmd, &opts.KeepGPS)
 	s.BindFlags(cmd.Flags())
 	return cmd
+}
+
+func bindKeepGPS(cmd *cobra.Command, target *bool) {
+	cmd.Flags().BoolVar(target, "keep-gps", false, "keep the location in the saved photo, removed by default")
 }
 
 func workers(sequential bool) int {

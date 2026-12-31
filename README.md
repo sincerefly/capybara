@@ -31,6 +31,9 @@ $ make build   # bin/capybara
 
 Photos in other color spaces, such as the Display P3 of iPhones, are converted to sRGB.
 
+With exiftool installed, saved photos keep the shooting information of the original, such as camera, lens and time.
+**The location is removed** unless you pass `--keep-gps`. Maker notes and XMP are never copied, as they may hold it too.
+
 ### Quick Start
 
 add border with default parameters
@@ -115,6 +118,8 @@ $ capybara startrail -i input -o startrail.jpg --decay 0.993
 Photos are stacked by file name, `IMG_2` before `IMG_10`. If the camera counter wrapped from 9999 to 0001, use
 `--sort time` to follow the shooting time instead; it requires exiftool. The order only matters when trails fade.
 
+The result gets the shooting information of the first photo, except its exposure time.
+
 All photos must have the same size, and the output must be outside the input folder.
 
 ### Help
@@ -135,6 +140,7 @@ Flags:
       --container-height uint           bottom text container height (default 300)
   -h, --help[=true|false]               help for text_bottom
   -i, --input string                    specify input folder (default "input")
+      --keep-gps[=true|false]           keep the location in the saved photo, removed by default
   -o, --output string                   specify output folder (default "output")
   -w, --width int                       specify border width (default 100)
       --without-subtitle[=true|false]   without subtitle
