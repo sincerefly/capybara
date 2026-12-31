@@ -152,6 +152,9 @@ $ brew install heydeer/tap/slimdeer    # default; for Linux see https://github.c
 $ brew install jpeg-turbo oxipng       # --lossless
 ```
 
+slimdeer damages two rare kinds of photos, so the default needs the other tools for them: JPEGs with colors in separate
+scans go through jpegtran first, and grayscale PNGs with a color profile are compressed without loss by oxipng.
+
 A photo that cannot get smaller keeps its image data. Shooting information is handled as described above, and color
 profiles are kept. Embedded previews and HDR gain maps are removed. The output must be outside the input folder.
 

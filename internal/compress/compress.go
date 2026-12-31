@@ -4,10 +4,9 @@ package compress
 import (
 	"context"
 	"errors"
-	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -38,24 +37,56 @@ type Options struct {
 	Quality  float64 // SSIMULACRA2 score to keep, 0 to 100, unless Lossless
 }
 
-// Check reports the programs missing to compress paths.
-func Check(paths []string, opts Options) error {
-	if !opts.Lossless {
-		return slimdeer.Check()
+// Method is a way to compress a photo.
+type Method struct {
+	Reason string // why this is not the usual method, empty if it is
+	tools  []tool.Tool
+	run    func(ctx context.Context, source, target string, opts Options) error
+}
+
+// Choose returns the method that suits the photo source.
+func Choose(source string, opts Options) Method {
+	switch {
+	case opts.Lossless && isPNG(source):
+		return Method{tools: []tool.Tool{oxipng}, run: runOxipng}
+	case opts.Lossless:
+		return Method{tools: []tool.Tool{jpegtran}, run: runJpegtran}
 	}
+	switch layout := readLayout(source); {
+	case layout == separateScans:
+		return Method{
+			Reason: "rearranged first, as slimdeer damages JPEGs with colors in separate scans",
+			tools:  []tool.Tool{jpegtran, slimdeer},
+			run:    runRearranged,
+		}
+	case layout == grayWithProfile && isPNG(source):
+		return Method{
+			Reason: "without loss, as slimdeer changes the brightness of grayscale PNGs with a color profile",
+			tools:  []tool.Tool{oxipng},
+			run:    runOxipng,
+		}
+	}
+	return Method{tools: []tool.Tool{slimdeer}, run: runSlimdeer}
+}
+
+// Check reports the programs missing to run methods.
+func Check(methods []Method) error {
 	var errs []error
-	if slices.ContainsFunc(paths, isPNG) {
-		errs = append(errs, oxipng.Check())
-	}
-	if slices.ContainsFunc(paths, func(path string) bool { return !isPNG(path) }) {
-		errs = append(errs, jpegtran.Check())
+	checked := map[string]bool{}
+	for _, m := range methods {
+		for _, t := range m.tools {
+			if !checked[t.Name] {
+				checked[t.Name] = true
+				errs = append(errs, t.Check())
+			}
+		}
 	}
 	return errors.Join(errs...)
 }
 
-// File compresses source into target, of the same format. Which metadata
-// target has, and whether it is smaller, depends on the program.
-func File(ctx context.Context, source, target string, opts Options) error {
+// Run compresses source into target, of the same format. Which metadata target
+// has, and whether it is smaller, depends on the method.
+func (m Method) Run(ctx context.Context, source, target string, opts Options) error {
 	// Absolute paths cannot be mistaken for options.
 	source, err := filepath.Abs(source)
 	if err != nil {
@@ -65,18 +96,34 @@ func File(ctx context.Context, source, target string, opts Options) error {
 	if err != nil {
 		return err
 	}
-	switch {
-	case !opts.Lossless:
-		if err := checkLossy(source); err != nil {
-			return fmt.Errorf("%w; use --lossless for this photo", err)
-		}
-		quality := strconv.FormatFloat(opts.Quality, 'f', -1, 64)
-		return tool.Run(exec.CommandContext(ctx, slimdeer.Name, source, "-o", target, "--target", quality))
-	case isPNG(source):
-		return tool.Run(exec.CommandContext(ctx, oxipng.Name, "-q", "-o", "4", "--out", target, source))
-	default:
-		return tool.Run(exec.CommandContext(ctx, jpegtran.Name, "-copy", "none", "-optimize", "-progressive", "-outfile", target, source))
+	return m.run(ctx, source, target, opts)
+}
+
+func runSlimdeer(ctx context.Context, source, target string, opts Options) error {
+	quality := strconv.FormatFloat(opts.Quality, 'f', -1, 64)
+	return tool.Run(exec.CommandContext(ctx, slimdeer.Name, source, "-o", target, "--target", quality))
+}
+
+func runOxipng(ctx context.Context, source, target string, _ Options) error {
+	return tool.Run(exec.CommandContext(ctx, oxipng.Name, "-q", "-o", "4", "--out", target, source))
+}
+
+func runJpegtran(ctx context.Context, source, target string, _ Options) error {
+	return tool.Run(exec.CommandContext(ctx, jpegtran.Name, "-copy", "none", "-optimize", "-progressive", "-outfile", target, source))
+}
+
+// runRearranged gives slimdeer a progressive copy of source with the same pixels.
+func runRearranged(ctx context.Context, source, target string, opts Options) error {
+	dir, err := os.MkdirTemp("", "capybara-")
+	if err != nil {
+		return err
 	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	progressive := filepath.Join(dir, "progressive.jpg")
+	if err := tool.Run(exec.CommandContext(ctx, jpegtran.Name, "-copy", "all", "-progressive", "-outfile", progressive, source)); err != nil {
+		return err
+	}
+	return runSlimdeer(ctx, progressive, target, opts)
 }
 
 func isPNG(path string) bool {
