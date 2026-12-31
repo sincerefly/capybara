@@ -32,7 +32,7 @@ func Convert(ctx context.Context, opts ConvertOptions) error {
 	if err != nil {
 		return err
 	}
-	return convert(ctx, opts, to, ".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp", ".avif", ".svg", ".svgz")
+	return convert(ctx, opts, to, convertExtensions...)
 }
 
 // Resize is like Convert, but photos keep their format.
