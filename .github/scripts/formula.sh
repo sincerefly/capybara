@@ -23,7 +23,6 @@ cat <<FORMULA
 class Capybara < Formula
   desc "Add borders to photos, and compress, convert, resize and rotate them"
   homepage "https://github.com/sincerefly/capybara"
-  version "${version#v}"
   license "MIT"
 
   depends_on "exiftool"
