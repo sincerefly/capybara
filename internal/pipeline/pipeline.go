@@ -1,4 +1,4 @@
-// Package pipeline applies a style to every photo of a folder, or stacks them into one.
+// Package pipeline applies a style to every photo of a folder, stacks them into one, or compresses them.
 package pipeline
 
 import (
@@ -68,22 +68,30 @@ func Run(ctx context.Context, opts Options, s style.Style) error {
 		}
 	}
 
-	errs := make([]error, len(jobs))
+	return forEach(ctx, opts.Workers, jobs, func(j job) error {
+		if err := process(j, s, opts.KeepGPS); err != nil {
+			return fmt.Errorf("%s: %w", j.source, err)
+		}
+		slog.Info("saved", "style", s.Spec().Name, "path", j.target)
+		return nil
+	})
+}
+
+// forEach calls do for every item, on up to workers goroutines, until ctx is
+// done. It returns all errors joined, in the order of items.
+func forEach[T any](ctx context.Context, workers int, items []T, do func(T) error) error {
+	errs := make([]error, len(items))
 	queue := make(chan int)
 	var wg sync.WaitGroup
-	for range min(max(opts.Workers, 1), len(jobs)) {
+	for range min(max(workers, 1), len(items)) {
 		wg.Go(func() {
 			for i := range queue {
-				if err := process(jobs[i], s, opts.KeepGPS); err != nil {
-					errs[i] = fmt.Errorf("%s: %w", jobs[i].source, err)
-					continue
-				}
-				slog.Info("saved", "style", s.Spec().Name, "path", jobs[i].target)
+				errs[i] = do(items[i])
 			}
 		})
 	}
 dispatch:
-	for i := range jobs {
+	for i := range items {
 		select {
 		case queue <- i:
 		case <-ctx.Done():

@@ -5,12 +5,13 @@ package exif
 import (
 	"errors"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/barasher/go-exiftool"
+
+	"github.com/sincerefly/capybara/internal/tool"
 )
 
 // Info holds display-ready values. A tag missing from the photo is empty.
@@ -50,13 +51,12 @@ var tags = []string{
 
 // Check returns an error explaining how to install exiftool if it is not on the PATH.
 func Check() error {
-	if _, err := exec.LookPath("exiftool"); err != nil {
-		return fmt.Errorf(`exiftool is required: %w
-  macOS:          brew install exiftool
-  Debian/Ubuntu:  sudo apt install libimage-exiftool-perl
-  others:         https://exiftool.org/`, err)
-	}
-	return nil
+	return tool.Tool{
+		Name:    "exiftool",
+		MacOS:   "brew install exiftool",
+		Debian:  "sudo apt install libimage-exiftool-perl",
+		Website: "https://exiftool.org/",
+	}.Check()
 }
 
 // Read extracts the metadata of paths, in order.

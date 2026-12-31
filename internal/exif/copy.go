@@ -1,13 +1,13 @@
 package exif
 
 import (
-	"bytes"
-	"fmt"
 	"image"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
+
+	"github.com/sincerefly/capybara/internal/tool"
 )
 
 // CopyOptions adapts copied metadata to the photo receiving it.
@@ -20,11 +20,48 @@ type CopyOptions struct {
 
 // Copy copies the shooting information of the photo source to target, an
 // upright sRGB photo rendered from it.
-//
-// Only standard exif is copied, without serial numbers, which would link photos
-// to the same camera. Maker notes and XMP are not copied: they may hold serial
-// numbers too, and the location in places KeepGPS does not cover.
 func Copy(source, target string, opts CopyOptions) error {
+	args := append(shootingInformation(opts.KeepGPS),
+		"--InteropIFD:all",                   // color space of the source
+		"--SubjectArea", "--SubjectLocation", // pixel positions in the source
+	)
+	if opts.Stacked {
+		args = append(args, "--ExposureTime", "--ShutterSpeedValue")
+	}
+	args = append(args,
+		"-Orientation#=1", "-ColorSpace#=1",
+		"-ExifImageWidth="+strconv.Itoa(opts.Size.X), "-ExifImageHeight="+strconv.Itoa(opts.Size.Y),
+	)
+	return edit(source, target, args)
+}
+
+// Replace gives target, the photo source with its pixels encoded differently,
+// the shooting information and color profile of source, and no other metadata.
+func Replace(source, target string, keepGPS bool) error {
+	args := append([]string{"-all="}, shootingInformation(keepGPS)...)
+	return edit(source, target, append(args, "-ICC_Profile"))
+}
+
+// shootingInformation returns the arguments that copy standard exif, without
+// serial numbers, which would link photos to the same camera. Maker notes and
+// XMP are not copied: they may hold serial numbers too, and the location in
+// places keepGPS does not cover.
+func shootingInformation(keepGPS bool) []string {
+	args := []string{
+		"-tagsFromFile", "-", // stdin, as % in a source path would start a format code, with no way to escape it
+		"-EXIF:all",
+		"--MakerNotes",
+		"--SerialNumber", "--LensSerialNumber", "--CameraSerialNumber",
+		"--IFD1:all", // thumbnail
+	}
+	if !keepGPS {
+		args = append(args, "--GPS:all")
+	}
+	return args
+}
+
+// edit runs exiftool on target, with source as its input.
+func edit(source, target string, args []string) error {
 	input, err := os.Open(source)
 	if err != nil {
 		return err
@@ -35,32 +72,7 @@ func Copy(source, target string, opts CopyOptions) error {
 	if err != nil {
 		return err
 	}
-
-	args := []string{
-		"-q", "-m", "-overwrite_original",
-		"-tagsFromFile", "-", // stdin, as % in a source path would start a format code, with no way to escape it
-		"-EXIF:all",
-		"--MakerNotes",
-		"--SerialNumber", "--LensSerialNumber", "--CameraSerialNumber",
-		"--IFD1:all",                         // thumbnail of the source
-		"--InteropIFD:all",                   // color space of the source
-		"--SubjectArea", "--SubjectLocation", // pixel positions in the source
-	}
-	if !opts.KeepGPS {
-		args = append(args, "--GPS:all")
-	}
-	if opts.Stacked {
-		args = append(args, "--ExposureTime", "--ShutterSpeedValue")
-	}
-	args = append(args,
-		"-Orientation#=1", "-ColorSpace#=1",
-		"-ExifImageWidth="+strconv.Itoa(opts.Size.X), "-ExifImageHeight="+strconv.Itoa(opts.Size.Y),
-		target,
-	)
-	cmd := exec.Command("exiftool", args...)
+	cmd := exec.Command("exiftool", append([]string{"-q", "-m", "-overwrite_original"}, append(args, target)...)...)
 	cmd.Stdin = input
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("exiftool: %w: %s", err, bytes.TrimSpace(output))
-	}
-	return nil
+	return tool.Run(cmd)
 }

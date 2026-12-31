@@ -110,6 +110,22 @@ func TestStarTrailOptions(t *testing.T) {
 	assert.ErrorContains(t, err, "decay")
 }
 
+func TestCompressOptions(t *testing.T) {
+	workspace(t)
+	config := "output = \"bordered\"\n[compress]\noutput = \"small\"\nquality = 90\n"
+	require.NoError(t, os.WriteFile("config.toml", []byte(config), 0o600))
+	for _, args := range [][]string{{"compress"}, {"compress", "--lossless"}} {
+		_, err := run(t, args...)
+		require.NoError(t, err)
+		assert.FileExists(t, "small/a.png", args)
+		require.NoError(t, os.RemoveAll("small"))
+	}
+
+	t.Setenv("BORDER_COMPRESS_QUALITY", "101")
+	_, err := run(t, "compress")
+	assert.ErrorContains(t, err, "quality")
+}
+
 func TestVersion(t *testing.T) {
 	version = "v1.2.3"
 	t.Cleanup(func() { version = "" })
@@ -131,6 +147,7 @@ func TestKeepGPS(t *testing.T) {
 	}{
 		{"output/a.png", []string{"style", "simple"}},
 		{"startrail.jpg", []string{"startrail"}},
+		{"small/a.png", []string{"compress", "-o", "small"}},
 	} {
 		location := func(args ...string) string {
 			_, err := run(t, append(test.args, args...)...)

@@ -1,0 +1,139 @@
+package pipeline
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"sync/atomic"
+
+	"github.com/sincerefly/capybara/internal/compress"
+	"github.com/sincerefly/capybara/internal/exif"
+)
+
+// maxLossyWorkers is low as lossy compression of one photo already uses every
+// CPU, and over 2 GB of memory at 24 megapixels.
+const maxLossyWorkers = 2
+
+type CompressOptions struct {
+	Input    string
+	Output   string
+	Lossless bool    // keep every pixel
+	Quality  float64 // SSIMULACRA2 score to keep, 0 to 100, unless Lossless
+	KeepGPS  bool    // keep the location along with the other shooting information
+	Workers  int
+}
+
+// Compress saves a smaller version of every photo below opts.Input into the
+// same relative path below opts.Output. Photos that cannot get smaller keep
+// their image data. Like Run, it continues after failures.
+func Compress(ctx context.Context, opts CompressOptions) error {
+	if !(opts.Quality >= 0 && opts.Quality <= 100) {
+		return fmt.Errorf("quality must be from 0 to 100, got %v", opts.Quality)
+	}
+	if err := exif.Check(); err != nil {
+		return err
+	}
+	paths, err := find(opts.Input)
+	if err != nil {
+		return fmt.Errorf("load input folder: %w", err)
+	}
+	if len(paths) == 0 {
+		slog.Warn("no photos found", "input", opts.Input)
+		return nil
+	}
+	// The originals would be overwritten, or the results compressed again.
+	if inside, err := isInside(filepath.Join(opts.Output, "photo"), opts.Input); err != nil {
+		return err
+	} else if inside {
+		return fmt.Errorf("output %q must be outside the input folder %q", opts.Output, opts.Input)
+	}
+	how := compress.Options{Lossless: opts.Lossless, Quality: opts.Quality}
+	if err := compress.Check(paths, how); err != nil {
+		return err
+	}
+
+	workers := opts.Workers
+	if !opts.Lossless {
+		workers = min(workers, maxLossyWorkers)
+	}
+	var before, after atomic.Int64
+	err = forEach(ctx, workers, paths, func(path string) error {
+		source, target := filepath.Join(opts.Input, path), filepath.Join(opts.Output, path)
+		from, to, err := compressPhoto(ctx, source, target, how, opts.KeepGPS)
+		if err != nil {
+			return fmt.Errorf("%s: %w", source, err)
+		}
+		before.Add(from)
+		after.Add(to)
+		slog.Info("saved", "path", target, "size", sizeChange(from, to))
+		return nil
+	})
+	if before.Load() > 0 {
+		slog.Info("compressed", "total", sizeChange(before.Load(), after.Load()))
+	}
+	return err
+}
+
+// compressPhoto returns the sizes of source and target. It leaves no target if
+// it fails, as that may still hold the location.
+func compressPhoto(ctx context.Context, source, target string, how compress.Options, keepGPS bool) (from, to int64, err error) {
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return 0, 0, err
+	}
+	defer func() {
+		if err != nil {
+			_ = os.Remove(target)
+		}
+	}()
+	info, err := os.Stat(source)
+	if err != nil {
+		return 0, 0, err
+	}
+	finish := func() (int64, error) {
+		if err := exif.Replace(source, target, keepGPS); err != nil {
+			return 0, err
+		}
+		result, err := os.Stat(target)
+		if err != nil {
+			return 0, err
+		}
+		return result.Size(), nil
+	}
+
+	if err := compress.File(ctx, source, target, how); err != nil {
+		return 0, 0, err
+	}
+	if to, err = finish(); err != nil || to < info.Size() {
+		return info.Size(), to, err
+	}
+	if err := copyFile(source, target); err != nil {
+		return 0, 0, err
+	}
+	to, err = finish()
+	return info.Size(), to, err
+}
+
+func copyFile(source, target string) error {
+	in, err := os.Open(source)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+	out, err := os.Create(target)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		_ = out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+// sizeChange formats two sizes, e.g. "1181 KB, was 2570 KB (-54%)".
+func sizeChange(from, to int64) string {
+	return fmt.Sprintf("%d KB, was %d KB (%+.0f%%)", (to+500)/1000, (from+500)/1000, 100*float64(to-from)/float64(from))
+}
