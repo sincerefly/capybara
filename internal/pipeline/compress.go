@@ -51,7 +51,18 @@ func Compress(ctx context.Context, opts CompressOptions) error {
 		return fmt.Errorf("output %q must be outside the input folder %q", opts.Output, opts.Input)
 	}
 	how := compress.Options{Lossless: opts.Lossless, Quality: opts.Quality}
-	if err := compress.Check(paths, how); err != nil {
+	type job struct {
+		source, target string
+		method         compress.Method
+	}
+	jobs := make([]job, len(paths))
+	methods := make([]compress.Method, len(paths))
+	for i, path := range paths {
+		source := filepath.Join(opts.Input, path)
+		methods[i] = compress.Choose(source, how)
+		jobs[i] = job{source, filepath.Join(opts.Output, path), methods[i]}
+	}
+	if err := compress.Check(methods); err != nil {
 		return err
 	}
 
@@ -60,15 +71,18 @@ func Compress(ctx context.Context, opts CompressOptions) error {
 		workers = min(workers, maxLossyWorkers)
 	}
 	var before, after atomic.Int64
-	err = forEach(ctx, workers, paths, func(path string) error {
-		source, target := filepath.Join(opts.Input, path), filepath.Join(opts.Output, path)
-		from, to, err := compressPhoto(ctx, source, target, how, opts.KeepGPS)
+	err = forEach(ctx, workers, jobs, func(j job) error {
+		from, to, err := compressPhoto(ctx, j.source, j.target, j.method, how, opts.KeepGPS)
 		if err != nil {
-			return fmt.Errorf("%s: %w", source, err)
+			return fmt.Errorf("%s: %w", j.source, err)
 		}
 		before.Add(from)
 		after.Add(to)
-		slog.Info("saved", "path", target, "size", sizeChange(from, to))
+		attrs := []any{"path", j.target, "size", sizeChange(from, to)}
+		if j.method.Reason != "" {
+			attrs = append(attrs, "note", j.method.Reason)
+		}
+		slog.Info("saved", attrs...)
 		return nil
 	})
 	if before.Load() > 0 {
@@ -79,7 +93,7 @@ func Compress(ctx context.Context, opts CompressOptions) error {
 
 // compressPhoto returns the sizes of source and target. It leaves no target if
 // it fails, as that may still hold the location.
-func compressPhoto(ctx context.Context, source, target string, how compress.Options, keepGPS bool) (from, to int64, err error) {
+func compressPhoto(ctx context.Context, source, target string, method compress.Method, how compress.Options, keepGPS bool) (from, to int64, err error) {
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return 0, 0, err
 	}
@@ -103,7 +117,7 @@ func compressPhoto(ctx context.Context, source, target string, how compress.Opti
 		return result.Size(), nil
 	}
 
-	if err := compress.File(ctx, source, target, how); err != nil {
+	if err := method.Run(ctx, source, target, how); err != nil {
 		return 0, 0, err
 	}
 	if to, err = finish(); err != nil || to < info.Size() {

@@ -2,8 +2,6 @@ package pipeline
 
 import (
 	"bytes"
-	"encoding/binary"
-	"hash/crc32"
 	"image"
 	"image/color"
 	"image/draw"
@@ -160,49 +158,58 @@ func TestCompressKeepsPhotosThatCannotGetSmaller(t *testing.T) {
 	}
 }
 
-// slimdeer damages these while reporting success.
-func TestLossyRejectsPhotosItWouldDamage(t *testing.T) {
-	in, out := t.TempDir(), t.TempDir()
+// slimdeer alone damages scans.jpg and gray.png while reporting success.
+func TestLossyHandlesPhotosSlimdeerDamages(t *testing.T) {
+	in, out, work := t.TempDir(), t.TempDir(), t.TempDir()
 	img := image.NewNRGBA(image.Rect(0, 0, 320, 200))
 	scene(img)
-	scans, plain := filepath.Join(t.TempDir(), "scans"), filepath.Join(t.TempDir(), "a.jpg")
-	require.NoError(t, os.WriteFile(scans, []byte("0;\n1;\n2;\n"), 0o600))
-	require.NoError(t, os.WriteFile(plain, encodeJPEG(t, img, 95), 0o600))
-	output, err := exec.Command("jpegtran", "-scans", scans, "-outfile", filepath.Join(in, "scans.jpg"), plain).CombinedOutput()
-	require.NoError(t, err, string(output))
-
 	gray := image.NewGray(img.Rect)
 	scene(gray)
-	data := encodePNG(t, gray)
-	const headerEnd = 8 + 25 // signature, IHDR
-	profile := append([]byte("iCCPgray\x00\x00"), "not checked"...)
-	chunk := binary.BigEndian.AppendUint32(nil, uint32(len(profile)-4))
-	chunk = append(chunk, profile...)
-	chunk = binary.BigEndian.AppendUint32(chunk, crc32.ChecksumIEEE(profile))
-	require.NoError(t, os.WriteFile(filepath.Join(in, "gray.png"), slices.Concat(data[:headerEnd], chunk, data[headerEnd:]), 0o600))
 
-	// Ordinary relatives are fine.
-	require.NoError(t, os.WriteFile(filepath.Join(in, "ok-gray.png"), data, 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(in, "ok-gray.jpg"), encodeJPEG(t, gray, 95), 0o600))
-	progressive := exec.Command("jpegtran", "-progressive", "-outfile", filepath.Join(in, "ok-progressive.jpg"), plain)
-	require.NoError(t, progressive.Run())
+	plain, scans := filepath.Join(work, "plain.jpg"), filepath.Join(work, "scans")
+	require.NoError(t, os.WriteFile(plain, encodeJPEG(t, img, 95), 0o600))
+	require.NoError(t, os.WriteFile(scans, []byte("0;\n1;\n2;\n"), 0o600))
+	output, err := exec.Command("jpegtran", "-scans", scans, "-outfile", filepath.Join(in, "scans.jpg"), plain).CombinedOutput()
+	require.NoError(t, err, string(output))
+	exiftool(t, "-q", "-overwrite_original", "-Model=X100", "-GPSLatitude=1", filepath.Join(in, "scans.jpg"))
 
-	err = Compress(t.Context(), compressOptions(in, out))
-	assert.ErrorContains(t, err, "scans.jpg: JPEG with colors in separate scans is not supported; use --lossless")
-	assert.ErrorContains(t, err, "gray.png: grayscale PNG with a color profile is not supported; use --lossless")
-	entries, err := os.ReadDir(out)
-	require.NoError(t, err)
-	var saved []string
-	for _, entry := range entries {
-		saved = append(saved, entry.Name())
+	profile := make([]byte, 156) // a header and one tag
+	profile[3] = 156
+	copy(profile[8:], "\x02\x10\x00\x00mntrGRAYXYZ ")
+	copy(profile[36:], "acsp")
+	copy(profile[128:], "\x00\x00\x00\x01cprt\x00\x00\x00\x90\x00\x00\x00\x0ctext\x00\x00\x00\x00abc")
+	require.NoError(t, os.WriteFile(filepath.Join(work, "gray.icc"), profile, 0o600))
+	for _, name := range []string{"gray.png", "plain-gray.png"} {
+		require.NoError(t, os.WriteFile(filepath.Join(in, name), encodePNG(t, gray), 0o600))
 	}
-	assert.Equal(t, []string{"ok-gray.jpg", "ok-gray.png", "ok-progressive.jpg"}, saved)
+	exiftool(t, "-q", "-overwrite_original", "-ICC_Profile<="+filepath.Join(work, "gray.icc"), filepath.Join(in, "gray.png"))
 
-	opts := compressOptions(in, out)
-	opts.Lossless = true
-	require.NoError(t, os.Remove(filepath.Join(in, "gray.png"))) // its profile is not a real one
-	require.NoError(t, Compress(t.Context(), opts))
-	assert.Equal(t, pixels(t, plain).Pix, pixels(t, filepath.Join(out, "scans.jpg")).Pix)
+	require.NoError(t, Compress(t.Context(), compressOptions(in, out)))
+
+	assert.Less(t, meanDifference(pixels(t, plain), pixels(t, filepath.Join(out, "scans.jpg"))), 6.0)
+	tags := exiftool(t, "-s", filepath.Join(out, "scans.jpg"))
+	assert.Contains(t, tags, "X100")
+	assert.NotContains(t, tags, "GPS")
+
+	assert.Equal(t, pixels(t, filepath.Join(in, "gray.png")).Pix, pixels(t, filepath.Join(out, "gray.png")).Pix)
+	tags = exiftool(t, "-s", filepath.Join(out, "gray.png"))
+	assert.Regexp(t, `ColorType +: Grayscale`, tags)
+	assert.Regexp(t, `ColorSpaceData +: GRAY`, tags)
+	assert.Regexp(t, `ColorType +: Palette`, exiftool(t, "-s", filepath.Join(out, "plain-gray.png")), "compressed with loss")
+
+	// Their tools are checked before anything is saved.
+	bin := t.TempDir()
+	for _, name := range []string{"exiftool", "slimdeer"} {
+		path, err := exec.LookPath(name)
+		require.NoError(t, err)
+		require.NoError(t, os.Symlink(path, filepath.Join(bin, name)))
+	}
+	t.Setenv("PATH", bin)
+	opts := compressOptions(in, filepath.Join(work, "out"))
+	err = Compress(t.Context(), opts)
+	assert.ErrorContains(t, err, "brew install jpeg-turbo")
+	assert.ErrorContains(t, err, "brew install oxipng")
+	assert.NoDirExists(t, opts.Output)
 }
 
 func TestCompressFailures(t *testing.T) {

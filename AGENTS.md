@@ -9,7 +9,7 @@
 - `internal/startrail`: star trail stacking; pure frames in, one image out.
 - `internal/render`: canvas and text primitives shared by styles.
 - `internal/exif`: exiftool wrapper and per-maker fixes.
-- `internal/compress`: runs slimdeer, jpegtran and oxipng, and rejects photos they would damage.
+- `internal/compress`: chooses among slimdeer, jpegtran and oxipng for every photo, and runs them.
 - `internal/tool`: checks for and runs external programs.
 - `internal/assets`: embedded fonts and logos.
 

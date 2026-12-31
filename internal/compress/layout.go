@@ -3,31 +3,39 @@ package compress
 import (
 	"bufio"
 	"encoding/binary"
-	"errors"
 	"io"
 	"os"
 )
 
-// checkLossy rejects the photos slimdeer 0.3.1 damages without noticing:
-//   - JPEG with colors in separate scans (https://github.com/heydeer/slimdeer/issues/16)
-//   - grayscale PNG with a color profile (https://github.com/heydeer/slimdeer/issues/12)
-//
-// Photos it cannot parse are left for slimdeer to report.
-func checkLossy(path string) error {
+type layout int
+
+const (
+	ordinary layout = iota
+	// JPEG with colors in separate scans: slimdeer 0.3.1 damages the picture and
+	// reports success (https://github.com/heydeer/slimdeer/issues/16).
+	separateScans
+	// Grayscale PNG with a color profile: slimdeer 0.3.1 saves a palette, which
+	// cannot have that profile (https://github.com/heydeer/slimdeer/issues/12).
+	grayWithProfile
+)
+
+// readLayout finds the layouts that need care. Files it cannot read or parse
+// are ordinary, and left for the program compressing them to report.
+func readLayout(path string) layout {
 	file, err := os.Open(path)
 	if err != nil {
-		return err
+		return ordinary
 	}
 	defer func() { _ = file.Close() }()
 	r := bufio.NewReader(file)
 	if magic, _ := r.Peek(8); string(magic) == "\x89PNG\r\n\x1a\n" {
 		if isGrayPNGWithProfile(r) {
-			return errors.New("grayscale PNG with a color profile is not supported")
+			return grayWithProfile
 		}
 	} else if hasSeparateScans(r) {
-		return errors.New("JPEG with colors in separate scans is not supported")
+		return separateScans
 	}
-	return nil
+	return ordinary
 }
 
 // hasSeparateScans reports whether the first scan of a sequential JPEG lacks
