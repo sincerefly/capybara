@@ -19,7 +19,7 @@ func fields(t *testing.T, path string) map[string]any {
 	et, err := exiftool.NewExiftool(exiftool.NoPrintConversion())
 	require.NoError(t, err)
 	meta := et.ExtractMetadata(path)[0]
-	require.NoError(t, et.Close())
+	_ = et.Close() // see Read
 	require.NoError(t, meta.Err)
 	return meta.Fields
 }
