@@ -64,7 +64,7 @@ func Check() error {
 // Tags not needed are ignored: photos retouched in Camera Raw can hold thousands,
 // which take exiftool longer to handle than everything else. Versions before
 // 12.43 do not know IgnoreTags and read everything.
-func Read(paths []string) (_ []Result, err error) {
+func Read(paths []string) ([]Result, error) {
 	et, err := exiftool.NewExiftool(
 		exiftool.Api("IgnoreTags=all"),
 		exiftool.Api("RequestTags="+strings.Join(tags, ",")),
@@ -72,7 +72,9 @@ func Read(paths []string) (_ []Result, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("start exiftool: %w", err)
 	}
-	defer func() { err = errors.Join(err, et.Close()) }()
+	// Closing can fail, as exiftool may quit before go-exiftool has written its
+	// last line. By then every photo has its result.
+	defer func() { _ = et.Close() }()
 
 	results := make([]Result, len(paths))
 	for i, meta := range et.ExtractMetadata(paths...) {

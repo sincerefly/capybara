@@ -1,6 +1,7 @@
 package exif
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -68,5 +69,24 @@ func TestReadMatchesFullExtraction(t *testing.T) {
 		require.NoError(t, meta.Err)
 		assert.Equal(t, parse(meta), results[i].Info, paths[i])
 	}
-	require.NoError(t, et.Close())
+	_ = et.Close() // see Read
+}
+
+// exiftool may stop reading as soon as it is told to quit, before go-exiftool
+// has written its last line.
+func TestReadIgnoresFailureToClose(t *testing.T) {
+	const script = `#!/bin/sh
+while read -r line && [ "$line" != -execute ]; do :; done
+exec <&-
+echo '[{"Model":"X100"}]'
+echo '{ready}'
+`
+	bin := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "exiftool"), []byte(script), 0o700))
+	t.Setenv("PATH", bin)
+
+	results, err := Read([]string{"../../input/iphone11.jpg"})
+	require.NoError(t, err)
+	require.NoError(t, results[0].Err)
+	assert.Equal(t, "X100", results[0].Info.Model)
 }
