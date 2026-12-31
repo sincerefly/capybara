@@ -24,6 +24,9 @@ var Jpegtran = Tool{
 	Website: "https://libjpeg-turbo.org/",
 }
 
+// Cjpeg saves JPEGs. It comes with Jpegtran.
+var Cjpeg = Tool{"cjpeg", Jpegtran.MacOS, Jpegtran.Debian, Jpegtran.Website}
+
 // Check returns an error explaining how to install the tool if it is not on the PATH.
 func (t Tool) Check() error {
 	_, err := exec.LookPath(t.Name)

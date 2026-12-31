@@ -20,6 +20,9 @@ const (
 	SVG  Format = "svg"
 )
 
+// AutoName stands for Auto where a format is asked for.
+const AutoName = "auto"
+
 // ParseFormat returns the format to save called name.
 func ParseFormat(name string) (Format, error) {
 	switch f := Format(strings.ToLower(name)); f {
@@ -28,7 +31,7 @@ func ParseFormat(name string) (Format, error) {
 	case JPEG, PNG, WebP, AVIF:
 		return f, nil
 	}
-	return "", fmt.Errorf("format must be jpeg, png, webp or avif, got %q", name)
+	return "", fmt.Errorf("format must be jpeg, png, webp, avif or auto, got %q", name)
 }
 
 // Extension returns the usual file extension, with the dot.

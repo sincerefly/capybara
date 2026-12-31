@@ -47,9 +47,9 @@ func Rotate(ctx context.Context, opts RotateOptions) error {
 
 	return forEach(ctx, opts.Workers, photos, func(p photo) error {
 		note := ""
-		_, _, err := saveTo(p.source, p.target, func() (err error) {
+		_, _, _, err := saveTo(p.source, p.target, func() (_ string, err error) {
 			note, err = rotatePhoto(ctx, p.source, p.target, angle, opts.KeepGPS)
-			return err
+			return p.target, err
 		})
 		if err != nil {
 			return fmt.Errorf("%s: %w", p.source, err)

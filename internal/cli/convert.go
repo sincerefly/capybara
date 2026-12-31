@@ -19,7 +19,7 @@ func newConvertCommand(sequential *bool) *cobra.Command {
 		Long: "Convert JPEG, PNG, HEIC, WebP, AVIF and SVG images to JPEG, PNG, WebP or AVIF: the photos and\n" +
 			"folders given, or else those of --input. It can resize them in the same step.\n" +
 			"Its options are read from the [convert] table of config.toml and BORDER_CONVERT_* variables.",
-		Example: "  capybara convert --to jpeg\n  capybara convert --to avif --width 2048 --height 2048\n  capybara convert logo.svg --to png --width 1024",
+		Example: "  capybara convert --to jpeg\n  capybara convert --to auto\n  capybara convert --to avif --width 2048 --height 2048\n  capybara convert logo.svg --to png --width 1024",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts.Inputs = inputs(args, input)
 			opts.Workers = workers(*sequential)
@@ -28,7 +28,7 @@ func newConvertCommand(sequential *bool) *cobra.Command {
 	}
 	bindInput(cmd, &input)
 	cmd.Flags().StringVarP(&opts.Output, "output", "o", "output", "specify output folder, outside the input folder")
-	cmd.Flags().StringVarP(&opts.To, "to", "t", "", "format to save: jpeg, png, webp or avif")
+	cmd.Flags().StringVarP(&opts.To, "to", "t", "", "format to save: jpeg, png, webp, avif, or auto for the smaller of jpeg and png")
 	bindConversion(cmd, &opts)
 	return cmd
 }
