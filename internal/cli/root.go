@@ -67,7 +67,10 @@ func newRootCommand(enableDebug func()) *cobra.Command {
 	trail := newStarTrailCommand(&sequential)
 	trail.PreRunE = prepare("startrail")
 
-	root.AddCommand(styles, trail, &cobra.Command{
+	compress := newCompressCommand(&sequential)
+	compress.PreRunE = prepare("compress")
+
+	root.AddCommand(styles, trail, compress, &cobra.Command{
 		Use:   "version",
 		Short: "Print the version number",
 		Args:  cobra.NoArgs,

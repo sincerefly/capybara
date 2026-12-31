@@ -38,8 +38,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: Install exiftool
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libimage-exiftool-perl
+      - name: Install the tools capybara runs
+        run: bash .github/scripts/install-tools.sh
       - run: go vet ./... && go test -race ./...
       - name: Build release binaries
         run: make dist VERSION="$RELEASE_VERSION"

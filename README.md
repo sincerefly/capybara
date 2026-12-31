@@ -129,6 +129,32 @@ The result gets the shooting information of the first photo, except its exposure
 
 All photos must have the same size, and the output must be outside the input folder.
 
+### Compress
+
+Make JPEG and PNG photos smaller, in the same format.
+
+```bash
+# looks almost the same, often less than half the size
+$ capybara compress -i input -o output
+
+# keeps every pixel, saves up to about 20%
+$ capybara compress -i input -o output --lossless
+```
+
+`--quality` is the visual quality to keep, as a [SSIMULACRA2](https://github.com/cloudinary/ssimulacra2) score. The default,
+80, suits sharing; 90 looks identical, and 70 or less suits web pages. Expect a few seconds per photo.
+Compress originals rather than earlier results, as every pass without `--lossless` loses some quality.
+
+Compression needs more tools:
+
+```bash
+$ brew install heydeer/tap/slimdeer    # default; for Linux see https://github.com/heydeer/slimdeer
+$ brew install jpeg-turbo oxipng       # --lossless
+```
+
+A photo that cannot get smaller keeps its image data. Shooting information is handled as described above, and color
+profiles are kept. Embedded previews and HDR gain maps are removed. The output must be outside the input folder.
+
 ### Help
 
 Different styles support different parameters. Please refer to the documentation for details
@@ -170,7 +196,7 @@ color = "AliceBlue"
 decay = 0.993
 ```
 
-`startrail` reads its options from its own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
+`startrail` and `compress` read their options from their own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
 
 ### Development
 
