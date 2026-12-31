@@ -131,7 +131,7 @@ func decode(ctx context.Context, paths []string, workers int) <-chan chan decode
 				return
 			}
 			go func() {
-				img, err := imaging.Open(path, imaging.AutoOrientation(true))
+				img, err := open(path)
 				if err != nil {
 					result <- decoded{err: fmt.Errorf("open image: %w", err)}
 					return
