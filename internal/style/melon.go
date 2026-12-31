@@ -7,8 +7,8 @@ import (
 	"image/draw"
 	"strconv"
 
-	"github.com/disintegration/imaging"
 	"github.com/fogleman/gg"
+	"github.com/kovidgoyal/imaging"
 	"github.com/spf13/pflag"
 
 	"github.com/sincerefly/capybara/internal/assets"

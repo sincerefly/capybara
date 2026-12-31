@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/disintegration/imaging"
+	"github.com/kovidgoyal/imaging"
 
 	"github.com/sincerefly/capybara/internal/exif"
 	"github.com/sincerefly/capybara/internal/startrail"
