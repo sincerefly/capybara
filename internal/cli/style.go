@@ -28,11 +28,15 @@ func newStyleCommand(s style.Style, sequential *bool) *cobra.Command {
 			return runLogged(cmd, func() error { return pipeline.Run(cmd.Context(), opts, s) })
 		},
 	}
-	cmd.Flags().StringVarP(&opts.Input, "input", "i", "input", "specify input folder")
+	bindInput(cmd, &opts.Input)
 	cmd.Flags().StringVarP(&opts.Output, "output", "o", "output", "specify output folder")
 	bindKeepGPS(cmd, &opts.KeepGPS)
 	s.BindFlags(cmd.Flags())
 	return cmd
+}
+
+func bindInput(cmd *cobra.Command, target *string) {
+	cmd.Flags().StringVarP(target, "input", "i", "input", "specify input folder, or a single photo")
 }
 
 func bindKeepGPS(cmd *cobra.Command, target *bool) {

@@ -6,7 +6,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"sync/atomic"
 
 	"github.com/sincerefly/capybara/internal/compress"
@@ -18,8 +17,8 @@ import (
 const maxLossyWorkers = 2
 
 type CompressOptions struct {
-	Input    string
-	Output   string
+	Input    string  // folder or photo
+	Output   string  // folder
 	Lossless bool    // keep every pixel
 	Quality  float64 // SSIMULACRA2 score to keep, 0 to 100, unless Lossless
 	KeepGPS  bool    // keep the location along with the other shooting information
@@ -36,28 +35,20 @@ func Compress(ctx context.Context, opts CompressOptions) error {
 	if err := exif.Check(); err != nil {
 		return err
 	}
-	paths, err := find(opts.Input, extensions...)
-	if err != nil {
-		return fmt.Errorf("load input folder: %w", err)
-	}
-	if len(paths) == 0 {
-		slog.Warn("no photos found", "input", opts.Input)
-		return nil
-	}
-	if err := checkOutside(opts.Output, opts.Input); err != nil {
+	photos, err := collect([]string{opts.Input}, opts.Output, extensions...)
+	if err != nil || len(photos) == 0 {
 		return err
 	}
 	how := compress.Options{Lossless: opts.Lossless, Quality: opts.Quality}
 	type job struct {
-		source, target string
-		method         compress.Method
+		photo
+		method compress.Method
 	}
-	jobs := make([]job, len(paths))
-	methods := make([]compress.Method, len(paths))
-	for i, path := range paths {
-		source := filepath.Join(opts.Input, path)
-		methods[i] = compress.Choose(source, how)
-		jobs[i] = job{source, filepath.Join(opts.Output, path), methods[i]}
+	jobs := make([]job, len(photos))
+	methods := make([]compress.Method, len(photos))
+	for i, p := range photos {
+		methods[i] = compress.Choose(p.source, how)
+		jobs[i] = job{p, methods[i]}
 	}
 	if err := compress.Check(methods); err != nil {
 		return err
@@ -108,17 +99,6 @@ func copyPhoto(source, target string, keepGPS bool) error {
 		return err
 	}
 	return exif.Replace(source, target, keepGPS)
-}
-
-// checkOutside rejects an output folder in the input folder: originals would
-// be overwritten, or results processed again.
-func checkOutside(output, input string) error {
-	if inside, err := isInside(filepath.Join(output, "photo"), input); err != nil {
-		return err
-	} else if inside {
-		return fmt.Errorf("output %q must be outside the input folder %q", output, input)
-	}
-	return nil
 }
 
 func checkQuality(quality float64) error {

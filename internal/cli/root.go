@@ -73,7 +73,10 @@ func newRootCommand(enableDebug func()) *cobra.Command {
 	convert := newConvertCommand(&sequential)
 	convert.PreRunE = prepare("convert")
 
-	root.AddCommand(styles, trail, compress, convert, &cobra.Command{
+	rotate := newRotateCommand(&sequential)
+	rotate.PreRunE = prepare("rotate")
+
+	root.AddCommand(styles, trail, compress, convert, rotate, &cobra.Command{
 		Use:   "version",
 		Short: "Print the version number",
 		Args:  cobra.NoArgs,

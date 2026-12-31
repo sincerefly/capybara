@@ -20,7 +20,7 @@ func newCompressCommand(sequential *bool) *cobra.Command {
 			return runLogged(cmd, func() error { return pipeline.Compress(cmd.Context(), opts) })
 		},
 	}
-	cmd.Flags().StringVarP(&opts.Input, "input", "i", "input", "specify input folder")
+	bindInput(cmd, &opts.Input)
 	cmd.Flags().StringVarP(&opts.Output, "output", "o", "output", "specify output folder, outside the input folder")
 	cmd.Flags().Float64VarP(&opts.Quality, "quality", "q", 80, "visual quality to keep, a SSIMULACRA2 score from 0 to 100: 70 is high, 90 looks identical")
 	cmd.Flags().BoolVar(&opts.Lossless, "lossless", false, "keep every pixel, ignoring the quality; saves much less")

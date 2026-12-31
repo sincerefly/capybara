@@ -14,8 +14,8 @@ import (
 )
 
 type ConvertOptions struct {
-	Input   string
-	Output  string
+	Input   string  // folder or photo
+	Output  string  // folder
 	To      string  // format, see compress.ParseFormat
 	Quality float64 // SSIMULACRA2 score to keep, 0 to 100, unless To is PNG
 	KeepGPS bool    // keep the location along with the other shooting information
@@ -36,39 +36,29 @@ func Convert(ctx context.Context, opts ConvertOptions) error {
 	if err := exif.Check(); err != nil {
 		return err
 	}
-	paths, err := find(opts.Input, ".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp", ".avif")
-	if err != nil {
-		return fmt.Errorf("load input folder: %w", err)
-	}
-	if len(paths) == 0 {
-		slog.Warn("no photos found", "input", opts.Input)
-		return nil
-	}
-	if err := checkOutside(opts.Output, opts.Input); err != nil {
+	photos, err := collect([]string{opts.Input}, opts.Output, ".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp", ".avif")
+	if err != nil || len(photos) == 0 {
 		return err
 	}
 
 	type job struct {
-		source, target string
-		method         *compress.Method // nil to copy
+		photo
+		method *compress.Method // nil to copy
 	}
-	jobs := make([]job, len(paths))
+	jobs := make([]job, len(photos))
 	var methods []compress.Method
-	sources := map[string]string{} // by target
-	for i, path := range paths {
-		source := filepath.Join(opts.Input, path)
-		target := filepath.Join(opts.Output, strings.TrimSuffix(path, filepath.Ext(path))+to.Extension())
-		key := strings.ToLower(target) // many file systems ignore case
-		if other, taken := sources[key]; taken {
-			return fmt.Errorf("%s and %s would both be saved as %s, rename one of them", other, source, target)
-		}
-		sources[key] = source
-		jobs[i] = job{source: source, target: target}
-		if compress.FormatOf(source) != to {
-			method := compress.ChooseConversion(source, to)
+	for i := range photos {
+		p := &photos[i]
+		p.target = strings.TrimSuffix(p.target, filepath.Ext(p.target)) + to.Extension()
+		jobs[i].photo = *p
+		if compress.FormatOf(p.source) != to {
+			method := compress.ChooseConversion(p.source, to)
 			jobs[i].method = &method
 			methods = append(methods, method)
 		}
+	}
+	if err := checkTargets(photos); err != nil {
+		return err
 	}
 	if err := compress.Check(methods); err != nil {
 		return err

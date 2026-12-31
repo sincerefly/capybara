@@ -19,12 +19,6 @@ var (
 		MacOS:   "brew install heydeer/tap/slimdeer",
 		Website: "https://github.com/heydeer/slimdeer",
 	}
-	jpegtran = tool.Tool{
-		Name:    "jpegtran",
-		MacOS:   "brew install jpeg-turbo",
-		Debian:  "sudo apt install libjpeg-turbo-progs",
-		Website: "https://libjpeg-turbo.org/",
-	}
 	oxipng = tool.Tool{
 		Name:    "oxipng",
 		MacOS:   "brew install oxipng",
@@ -50,13 +44,13 @@ func Choose(source string, opts Options) Method {
 	case opts.Lossless && isPNG(source):
 		return Method{tools: []tool.Tool{oxipng}, run: runOxipng}
 	case opts.Lossless:
-		return Method{tools: []tool.Tool{jpegtran}, run: runJpegtran}
+		return Method{tools: []tool.Tool{tool.Jpegtran}, run: runJpegtran}
 	}
 	switch layout := readLayout(source); {
 	case layout == separateScans:
 		return Method{
 			Reason: "rearranged first, as slimdeer damages JPEGs with colors in separate scans",
-			tools:  []tool.Tool{jpegtran, slimdeer},
+			tools:  []tool.Tool{tool.Jpegtran, slimdeer},
 			run:    runRearranged,
 		}
 	case layout == grayWithProfile && isPNG(source):
@@ -109,7 +103,7 @@ func runOxipng(ctx context.Context, source, target string, _ Options) error {
 }
 
 func runJpegtran(ctx context.Context, source, target string, _ Options) error {
-	return tool.Run(exec.CommandContext(ctx, jpegtran.Name, "-copy", "none", "-optimize", "-progressive", "-outfile", target, source))
+	return tool.Run(exec.CommandContext(ctx, tool.Jpegtran.Name, "-copy", "none", "-optimize", "-progressive", "-outfile", target, source))
 }
 
 // runRearranged gives slimdeer a progressive copy of source with the same pixels.
@@ -120,7 +114,7 @@ func runRearranged(ctx context.Context, source, target string, opts Options) err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	progressive := filepath.Join(dir, "progressive.jpg")
-	if err := tool.Run(exec.CommandContext(ctx, jpegtran.Name, "-copy", "all", "-progressive", "-outfile", progressive, source)); err != nil {
+	if err := tool.Run(exec.CommandContext(ctx, tool.Jpegtran.Name, "-copy", "all", "-progressive", "-outfile", progressive, source)); err != nil {
 		return err
 	}
 	return runSlimdeer(ctx, progressive, target, opts)
