@@ -2,6 +2,7 @@ package exif
 
 import (
 	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/barasher/go-exiftool"
@@ -56,4 +57,23 @@ func TestRead(t *testing.T) {
 	assert.Equal(t, "NIKON", results[1].Info.Make)
 	assert.Equal(t, "NIKON Z 30", results[1].Info.Model)
 	assert.NotEmpty(t, results[1].Info.FocalLength35)
+}
+
+func TestReadMatchesFullExtraction(t *testing.T) {
+	if _, err := exec.LookPath("exiftool"); err != nil {
+		t.Skip("exiftool is not installed")
+	}
+	paths, err := filepath.Glob("../../input/*.jpg")
+	require.NoError(t, err)
+	require.NotEmpty(t, paths)
+	results, err := Read(paths)
+	require.NoError(t, err)
+
+	et, err := exiftool.NewExiftool()
+	require.NoError(t, err)
+	for i, meta := range et.ExtractMetadata(paths...) {
+		require.NoError(t, meta.Err)
+		assert.Equal(t, parse(meta), results[i].Info, paths[i])
+	}
+	require.NoError(t, et.Close())
 }
