@@ -30,13 +30,13 @@ type CompressOptions struct {
 // same relative path below opts.Output. Photos that cannot get smaller keep
 // their image data. Like Run, it continues after failures.
 func Compress(ctx context.Context, opts CompressOptions) error {
-	if !(opts.Quality >= 0 && opts.Quality <= 100) {
-		return fmt.Errorf("quality must be from 0 to 100, got %v", opts.Quality)
+	if err := checkQuality(opts.Quality); err != nil {
+		return err
 	}
 	if err := exif.Check(); err != nil {
 		return err
 	}
-	paths, err := find(opts.Input)
+	paths, err := find(opts.Input, extensions...)
 	if err != nil {
 		return fmt.Errorf("load input folder: %w", err)
 	}
@@ -44,11 +44,8 @@ func Compress(ctx context.Context, opts CompressOptions) error {
 		slog.Warn("no photos found", "input", opts.Input)
 		return nil
 	}
-	// The originals would be overwritten, or the results compressed again.
-	if inside, err := isInside(filepath.Join(opts.Output, "photo"), opts.Input); err != nil {
+	if err := checkOutside(opts.Output, opts.Input); err != nil {
 		return err
-	} else if inside {
-		return fmt.Errorf("output %q must be outside the input folder %q", opts.Output, opts.Input)
 	}
 	how := compress.Options{Lossless: opts.Lossless, Quality: opts.Quality}
 	type job struct {
@@ -91,43 +88,44 @@ func Compress(ctx context.Context, opts CompressOptions) error {
 	return err
 }
 
-// compressPhoto returns the sizes of source and target. It leaves no target if
-// it fails, as that may still hold the location.
+// compressPhoto returns the sizes of source and target.
 func compressPhoto(ctx context.Context, source, target string, method compress.Method, how compress.Options, keepGPS bool) (from, to int64, err error) {
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return 0, 0, err
-	}
-	defer func() {
-		if err != nil {
-			_ = os.Remove(target)
+	from, to, err = saveTo(source, target, func() error {
+		if err := method.Run(ctx, source, target, how); err != nil {
+			return err
 		}
-	}()
-	info, err := os.Stat(source)
-	if err != nil {
-		return 0, 0, err
+		return exif.Replace(source, target, keepGPS)
+	})
+	if err != nil || to < from {
+		return from, to, err
 	}
-	finish := func() (int64, error) {
-		if err := exif.Replace(source, target, keepGPS); err != nil {
-			return 0, err
-		}
-		result, err := os.Stat(target)
-		if err != nil {
-			return 0, err
-		}
-		return result.Size(), nil
-	}
+	return saveTo(source, target, func() error { return copyPhoto(source, target, keepGPS) })
+}
 
-	if err := method.Run(ctx, source, target, how); err != nil {
-		return 0, 0, err
-	}
-	if to, err = finish(); err != nil || to < info.Size() {
-		return info.Size(), to, err
-	}
+// copyPhoto copies source to target, except for the metadata not kept.
+func copyPhoto(source, target string, keepGPS bool) error {
 	if err := copyFile(source, target); err != nil {
-		return 0, 0, err
+		return err
 	}
-	to, err = finish()
-	return info.Size(), to, err
+	return exif.Replace(source, target, keepGPS)
+}
+
+// checkOutside rejects an output folder in the input folder: originals would
+// be overwritten, or results processed again.
+func checkOutside(output, input string) error {
+	if inside, err := isInside(filepath.Join(output, "photo"), input); err != nil {
+		return err
+	} else if inside {
+		return fmt.Errorf("output %q must be outside the input folder %q", output, input)
+	}
+	return nil
+}
+
+func checkQuality(quality float64) error {
+	if !(quality >= 0 && quality <= 100) {
+		return fmt.Errorf("quality must be from 0 to 100, got %v", quality)
+	}
+	return nil
 }
 
 func copyFile(source, target string) error {

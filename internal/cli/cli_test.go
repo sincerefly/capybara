@@ -148,6 +148,7 @@ func TestKeepGPS(t *testing.T) {
 		{"output/a.png", []string{"style", "simple"}},
 		{"startrail.jpg", []string{"startrail"}},
 		{"small/a.png", []string{"compress", "-o", "small"}},
+		{"converted/a.webp", []string{"convert", "-o", "converted", "--to", "webp"}},
 	} {
 		location := func(args ...string) string {
 			_, err := run(t, append(test.args, args...)...)

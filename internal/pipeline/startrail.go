@@ -45,13 +45,13 @@ func StarTrail(ctx context.Context, opts StarTrailOptions) error {
 	if opts.Sort != SortName && opts.Sort != SortTime {
 		return fmt.Errorf("sort must be %q or %q, got %q", SortName, SortTime, opts.Sort)
 	}
-	if !isPhoto(opts.Output) {
+	if !hasExtension(opts.Output, extensions) {
 		return fmt.Errorf("output %q must be a file ending in %s", opts.Output, strings.Join(extensions, ", "))
 	}
 	if err := exif.Check(); err != nil {
 		return err
 	}
-	paths, err := find(opts.Input)
+	paths, err := find(opts.Input, extensions...)
 	if err != nil {
 		return fmt.Errorf("load input folder: %w", err)
 	}
