@@ -38,6 +38,9 @@ type job struct {
 // opts.Output. A photo that fails does not stop the others; all failures are
 // joined into the returned error.
 func Run(ctx context.Context, opts Options, s style.Style) error {
+	if err := exif.Check(); err != nil {
+		return err
+	}
 	paths, err := find(opts.Input)
 	if err != nil {
 		return fmt.Errorf("load input folder: %w", err)
@@ -65,19 +68,16 @@ func Run(ctx context.Context, opts Options, s style.Style) error {
 		}
 	}
 
-	copyExif := exifCopier(exif.CopyOptions{KeepGPS: opts.KeepGPS})
 	errs := make([]error, len(jobs))
 	queue := make(chan int)
 	var wg sync.WaitGroup
 	for range min(max(opts.Workers, 1), len(jobs)) {
 		wg.Go(func() {
 			for i := range queue {
-				size, err := process(jobs[i], s)
-				if err != nil {
+				if err := process(jobs[i], s, opts.KeepGPS); err != nil {
 					errs[i] = fmt.Errorf("%s: %w", jobs[i].source, err)
 					continue
 				}
-				copyExif(jobs[i].source, jobs[i].target, size)
 				slog.Info("saved", "style", s.Spec().Name, "path", jobs[i].target)
 			}
 		})
@@ -115,28 +115,32 @@ func isPhoto(path string) bool {
 	return slices.Contains(extensions, strings.ToLower(filepath.Ext(path)))
 }
 
-// process renders and saves a photo, and returns the size of the result.
-func process(j job, s style.Style) (image.Point, error) {
+func process(j job, s style.Style, keepGPS bool) error {
 	if j.exif.Err != nil {
-		return image.Point{}, fmt.Errorf("read exif: %w", j.exif.Err)
+		return fmt.Errorf("read exif: %w", j.exif.Err)
 	}
 	img, err := imaging.Open(j.source, imaging.AutoOrientation(true))
 	if err != nil {
-		return image.Point{}, fmt.Errorf("open image: %w", err)
+		return fmt.Errorf("open image: %w", err)
 	}
 	out, err := s.Render(style.Photo{Image: img, Exif: j.exif.Info})
 	if err != nil {
-		return image.Point{}, fmt.Errorf("render: %w", err)
+		return fmt.Errorf("render: %w", err)
 	}
-	return out.Bounds().Size(), save(out, j.target)
+	return save(out, j.source, j.target, exif.CopyOptions{KeepGPS: keepGPS})
 }
 
-func save(img image.Image, path string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+// save writes img to target, with the shooting information of the photo source.
+func save(img image.Image, source, target string, opts exif.CopyOptions) error {
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return err
 	}
-	if err := imaging.Save(img, path); err != nil {
+	if err := imaging.Save(img, target); err != nil {
 		return fmt.Errorf("save image: %w", err)
+	}
+	opts.Size = img.Bounds().Size()
+	if err := exif.Copy(source, target, opts); err != nil {
+		return fmt.Errorf("saved %s without shooting information: %w", target, err)
 	}
 	return nil
 }

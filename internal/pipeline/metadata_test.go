@@ -16,27 +16,29 @@ func TestResultsKeepShootingInformation(t *testing.T) {
 	in, out := t.TempDir(), t.TempDir()
 	source := filepath.Join(in, "a.jpg")
 	writePhoto(t, source, 8)
+	output, err := exec.Command("exiftool", "-overwrite_original", "-Model=X100", "-ExposureTime=30", source).CombinedOutput()
+	require.NoError(t, err, string(output))
+
 	photo, trail := filepath.Join(out, "a.jpg"), filepath.Join(out, "trail.jpg")
-	run := func() {
-		require.NoError(t, Run(t.Context(), Options{Input: in, Output: out}, fakeStyle{identity}))
-		require.NoError(t, StarTrail(t.Context(), trailOptions(in, trail)))
-	}
+	require.NoError(t, Run(t.Context(), Options{Input: in, Output: out}, fakeStyle{identity}))
+	require.NoError(t, StarTrail(t.Context(), trailOptions(in, trail)))
 
-	if exif.Installed() {
-		output, err := exec.Command("exiftool", "-overwrite_original", "-Model=X100", "-ExposureTime=30", source).CombinedOutput()
-		require.NoError(t, err, string(output))
-		run()
-		results, err := exif.Read([]string{photo, trail})
-		require.NoError(t, err)
-		assert.Equal(t, "X100", results[0].Info.Model)
-		assert.Equal(t, "30", results[0].Info.ShutterSpeed)
-		assert.Equal(t, "X100", results[1].Info.Model)
-		assert.Empty(t, results[1].Info.ShutterSpeed)
-	}
+	results, err := exif.Read([]string{photo, trail})
+	require.NoError(t, err)
+	assert.Equal(t, "X100", results[0].Info.Model)
+	assert.Equal(t, "30", results[0].Info.ShutterSpeed)
+	assert.Equal(t, "X100", results[1].Info.Model)
+	assert.Empty(t, results[1].Info.ShutterSpeed)
+}
 
+func TestMissingExiftoolFailsBeforeSaving(t *testing.T) {
+	in, out := t.TempDir(), t.TempDir()
+	writePhoto(t, filepath.Join(in, "a.jpg"), 8)
 	t.Setenv("PATH", "")
-	require.NoError(t, os.RemoveAll(out))
-	run()
-	assert.FileExists(t, photo, "without exiftool")
-	assert.FileExists(t, trail, "without exiftool")
+
+	assert.ErrorContains(t, Run(t.Context(), Options{Input: in, Output: out}, fakeStyle{identity}), "brew install exiftool")
+	assert.ErrorContains(t, StarTrail(t.Context(), trailOptions(in, filepath.Join(out, "trail.jpg"))), "brew install exiftool")
+	entries, err := os.ReadDir(out)
+	require.NoError(t, err)
+	assert.Empty(t, entries)
 }

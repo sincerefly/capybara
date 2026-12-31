@@ -121,9 +121,6 @@ func TestVersion(t *testing.T) {
 }
 
 func TestKeepGPS(t *testing.T) {
-	if _, err := exec.LookPath("exiftool"); err != nil {
-		t.Skip("exiftool is not installed")
-	}
 	workspace(t)
 	output, err := exec.Command("exiftool", "-overwrite_original", "-GPSLatitude=1", "-GPSLatitudeRef=N", "input/a.png").CombinedOutput()
 	require.NoError(t, err, string(output))
