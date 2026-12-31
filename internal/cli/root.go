@@ -70,7 +70,10 @@ func newRootCommand(enableDebug func()) *cobra.Command {
 	compress := newCompressCommand(&sequential)
 	compress.PreRunE = prepare("compress")
 
-	root.AddCommand(styles, trail, compress, &cobra.Command{
+	convert := newConvertCommand(&sequential)
+	convert.PreRunE = prepare("convert")
+
+	root.AddCommand(styles, trail, compress, convert, &cobra.Command{
 		Use:   "version",
 		Short: "Print the version number",
 		Args:  cobra.NoArgs,

@@ -41,7 +41,7 @@ func Run(ctx context.Context, opts Options, s style.Style) error {
 	if err := exif.Check(); err != nil {
 		return err
 	}
-	paths, err := find(opts.Input)
+	paths, err := find(opts.Input, extensions...)
 	if err != nil {
 		return fmt.Errorf("load input folder: %w", err)
 	}
@@ -103,14 +103,14 @@ dispatch:
 	return errors.Join(append(errs, ctx.Err())...)
 }
 
-// find returns the photos below input, relative to it.
-func find(input string) ([]string, error) {
+// find returns the files below input that have one of the extensions, relative to it.
+func find(input string, extensions ...string) ([]string, error) {
 	var paths []string
 	err := fs.WalkDir(os.DirFS(input), ".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() || !isPhoto(path) {
+		if entry.IsDir() || !hasExtension(path, extensions) {
 			return nil
 		}
 		paths = append(paths, filepath.FromSlash(path))
@@ -119,7 +119,7 @@ func find(input string) ([]string, error) {
 	return paths, err
 }
 
-func isPhoto(path string) bool {
+func hasExtension(path string, extensions []string) bool {
 	return slices.Contains(extensions, strings.ToLower(filepath.Ext(path)))
 }
 

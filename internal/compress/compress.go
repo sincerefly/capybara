@@ -1,4 +1,4 @@
-// Package compress makes JPEG and PNG files smaller with external programs.
+// Package compress makes photos smaller, or converts them, with external programs.
 package compress
 
 import (

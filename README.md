@@ -158,6 +158,28 @@ scans go through jpegtran first, and grayscale PNGs with a color profile are com
 A photo that cannot get smaller keeps its image data. Shooting information is handled as described above, and color
 profiles are kept. Embedded previews and HDR gain maps are removed. The output must be outside the input folder.
 
+### Convert
+
+Save photos as JPEG, PNG, WebP or AVIF. HEIC, the format of iPhones, can be read too.
+
+```bash
+$ capybara convert -i input -o output --to jpeg
+$ capybara convert -i input -o output --to avif --quality 90
+```
+
+AVIF is the smallest and takes the longest, up to half a minute per photo. WebP opens in more programs, and JPEG
+everywhere. PNG keeps every pixel, so photos get very large. `--quality` works as for `compress`.
+
+Photos that already have the format are copied. Transparent areas become white in JPEG. Only the first picture of
+HEIC and AVIF files with several is saved, and animated WebP is not supported. Shooting information is handled as described above, color profiles are kept
+or converted to sRGB, and HDR gain maps are removed.
+
+```bash
+$ brew install heydeer/tap/slimdeer    # to JPEG, WebP and AVIF
+$ brew install oxipng                  # to PNG
+$ brew install libheif webp            # from HEIC and AVIF, and from WebP
+```
+
 ### Help
 
 Different styles support different parameters. Please refer to the documentation for details
@@ -199,7 +221,7 @@ color = "AliceBlue"
 decay = 0.993
 ```
 
-`startrail` and `compress` read their options from their own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
+`startrail`, `compress` and `convert` read their options from their own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
 
 ### Development
 

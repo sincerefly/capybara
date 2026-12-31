@@ -42,6 +42,30 @@ func Replace(source, target string, keepGPS bool) error {
 	return edit(source, target, append(args, "-ICC_Profile"))
 }
 
+// CopyUpright copies the shooting information of the photo source to target, an
+// upright version of it that has a color profile if it needs one.
+func CopyUpright(source, target string, keepGPS bool) error {
+	return edit(source, target, append(shootingInformation(keepGPS),
+		"--ExifImageWidth", "--ExifImageHeight", "--SubjectArea", "--SubjectLocation", // may be turned
+		"-Orientation#=1",
+	))
+}
+
+// CopyProfile copies the color profile of the photo source to target.
+func CopyProfile(source, target string) error {
+	return edit(source, target, []string{"-tagsFromFile", "-", "-ICC_Profile"})
+}
+
+// CopyAppearance copies the color profile and orientation of the photo source to target.
+func CopyAppearance(source, target string) error {
+	return edit(source, target, []string{"-tagsFromFile", "-", "-ICC_Profile", "-Orientation"})
+}
+
+// KeepProfileOnly removes all metadata of a photo but its color profile.
+func KeepProfileOnly(path string) error {
+	return edit(path, path, []string{"-all=", "--ICC_Profile:all"})
+}
+
 // shootingInformation returns the arguments that copy standard exif, without
 // serial numbers, which would link photos to the same camera. Maker notes and
 // XMP are not copied: they may hold serial numbers too, and the location in
