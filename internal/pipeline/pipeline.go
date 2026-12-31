@@ -8,6 +8,7 @@ import (
 	"image"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,7 +21,14 @@ import (
 	"github.com/sincerefly/capybara/internal/style"
 )
 
-var extensions = []string{".jpg", ".jpeg", ".png"}
+var (
+	extensions        = []string{".jpg", ".jpeg", ".png"}
+	convertExtensions = append(extensions[:3:3], ".heic", ".heif", ".webp", ".avif", ".svg", ".svgz")
+	// imageExtensions are those worth a warning if skipped.
+	imageExtensions = append(convertExtensions[:9:9],
+		".gif", ".tif", ".tiff", ".bmp", ".jxl", ".hif", ".psd",
+		".dng", ".cr2", ".cr3", ".nef", ".arw", ".raf", ".orf", ".rw2", ".pef")
+)
 
 type Options struct {
 	Input   string // folder or photo
@@ -103,20 +111,45 @@ dispatch:
 	return errors.Join(append(errs, ctx.Err())...)
 }
 
-// find returns the files below input that have one of the extensions, relative to it.
+// find returns the files below input that have one of the extensions, relative
+// to it. It logs which other images it skips, as they are easily missed.
 func find(input string, extensions ...string) ([]string, error) {
 	var paths []string
+	skipped := map[string]int{} // by extension
 	err := fs.WalkDir(os.DirFS(input), ".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() || !hasExtension(path, extensions) {
+		if entry.IsDir() {
 			return nil
 		}
-		paths = append(paths, filepath.FromSlash(path))
+		if hasExtension(path, extensions) {
+			paths = append(paths, filepath.FromSlash(path))
+		} else if hasExtension(path, imageExtensions) && !strings.HasPrefix(entry.Name(), ".") {
+			skipped[strings.ToLower(filepath.Ext(path))]++
+		}
 		return nil
 	})
+	reportSkipped(input, skipped)
 	return paths, err
+}
+
+func reportSkipped(input string, skipped map[string]int) {
+	if len(skipped) == 0 {
+		return
+	}
+	var kinds, convertible []string
+	for _, extension := range slices.Sorted(maps.Keys(skipped)) {
+		kinds = append(kinds, fmt.Sprintf("%d %s", skipped[extension], extension))
+		if slices.Contains(convertExtensions, extension) {
+			convertible = append(convertible, extension)
+		}
+	}
+	attrs := []any{"input", input, "files", strings.Join(kinds, ", ")}
+	if len(convertible) > 0 {
+		attrs = append(attrs, "hint", "capybara convert can read "+strings.Join(convertible, ", "))
+	}
+	slog.Warn("skipped images of unsupported formats", attrs...)
 }
 
 func hasExtension(path string, extensions []string) bool {

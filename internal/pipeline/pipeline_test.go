@@ -1,9 +1,11 @@
 package pipeline
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"image"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -82,4 +84,36 @@ func TestRunInputErrors(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing")
 	assert.Error(t, Run(t.Context(), Options{Input: missing, Output: t.TempDir()}, fakeStyle{identity}))
 	assert.NoError(t, Run(t.Context(), Options{Input: t.TempDir(), Output: t.TempDir()}, fakeStyle{identity}), "empty folder")
+}
+
+func TestSkippedImagesAreReported(t *testing.T) {
+	var log bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	in := t.TempDir()
+	writePhoto(t, filepath.Join(in, "a.png"), 1)
+	for _, name := range []string{"notes.txt", ".hidden.heic"} {
+		require.NoError(t, os.WriteFile(filepath.Join(in, name), nil, 0o600))
+	}
+	_, err := find(in, extensions...)
+	require.NoError(t, err)
+	assert.Empty(t, log.String(), "nothing worth a warning")
+
+	for _, name := range []string{"b.HEIC", "c.heic", "d.CR3"} {
+		require.NoError(t, os.WriteFile(filepath.Join(in, name), nil, 0o600))
+	}
+	paths, err := find(in, extensions...)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a.png"}, paths)
+	assert.Contains(t, log.String(), "level=WARN")
+	assert.Contains(t, log.String(), `files="1 .cr3, 2 .heic"`)
+	assert.Contains(t, log.String(), "capybara convert can read .heic")
+
+	log.Reset()
+	_, err = find(in, convertExtensions...)
+	require.NoError(t, err)
+	assert.Contains(t, log.String(), `files="1 .cr3"`)
+	assert.NotContains(t, log.String(), "hint")
 }
