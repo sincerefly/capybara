@@ -53,7 +53,7 @@ func TestOptionPrecedence(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 14, outputWidth(t), "config file over default")
 
-	t.Setenv("BORDER_WIDTH", "6")
+	t.Setenv("CAPYBARA_WIDTH", "6")
 	_, err = run(t, "style", "simple", "--overwrite")
 	require.NoError(t, err)
 	assert.Equal(t, 16, outputWidth(t), "environment over config file")
@@ -74,7 +74,7 @@ func TestInvalidInvocations(t *testing.T) {
 		assert.Error(t, err, args)
 	}
 
-	t.Setenv("BORDER_COLOR", "nocolor")
+	t.Setenv("CAPYBARA_COLOR", "nocolor")
 	_, err := run(t, "style", "simple")
 	assert.ErrorContains(t, err, "color", "invalid environment value")
 
@@ -117,12 +117,12 @@ func TestStarTrailOptions(t *testing.T) {
 	// Top-level options belong to the styles, whose output is a folder.
 	config := "output = \"folder\"\n[startrail]\noutput = \"file.png\"\n"
 	require.NoError(t, os.WriteFile("config.toml", []byte(config), 0o600))
-	t.Setenv("BORDER_OUTPUT", "folder")
+	t.Setenv("CAPYBARA_OUTPUT", "folder")
 	_, err = run(t, "startrail")
 	require.NoError(t, err)
 	assert.FileExists(t, "file.png", "config table")
 
-	t.Setenv("BORDER_STARTRAIL_OUTPUT", "env.png")
+	t.Setenv("CAPYBARA_STARTRAIL_OUTPUT", "env.png")
 	_, err = run(t, "startrail")
 	require.NoError(t, err)
 	assert.FileExists(t, "env.png", "environment over config file")
@@ -131,7 +131,7 @@ func TestStarTrailOptions(t *testing.T) {
 	require.NoError(t, err)
 	assert.FileExists(t, "flag.png", "flag over environment")
 
-	t.Setenv("BORDER_STARTRAIL_DECAY", "1.5")
+	t.Setenv("CAPYBARA_STARTRAIL_DECAY", "1.5")
 	_, err = run(t, "startrail")
 	assert.ErrorContains(t, err, "decay")
 }
@@ -147,7 +147,7 @@ func TestCompressOptions(t *testing.T) {
 		require.NoError(t, os.RemoveAll("small"))
 	}
 
-	t.Setenv("BORDER_COMPRESS_QUALITY", "101")
+	t.Setenv("CAPYBARA_COMPRESS_QUALITY", "101")
 	_, err := run(t, "compress")
 	assert.ErrorContains(t, err, "quality")
 }
@@ -222,7 +222,7 @@ func TestResizeOptions(t *testing.T) {
 	_, err := run(t, "resize")
 	require.NoError(t, err)
 	assert.Equal(t, 2, outputWidth(t))
-	t.Setenv("BORDER_RESIZE_SCALE", "0.75")
+	t.Setenv("CAPYBARA_RESIZE_SCALE", "0.75")
 	_, err = run(t, "resize", "input/a.png", "--overwrite")
 	require.NoError(t, err)
 	assert.Equal(t, 3, outputWidth(t))

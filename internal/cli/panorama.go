@@ -15,7 +15,7 @@ func newPanoramaCommand(sequential *bool) *cobra.Command {
 		Short: "Join overlapping photos into a panorama.",
 		Long: "Join photos taken from one spot into a panorama: the photos and folders given, or else those of --input.\n" +
 			"Neighbors should share about a third of the picture. They are found by shooting time first.\n" +
-			"Its options are read from the [panorama] table of config.toml and BORDER_PANORAMA_* variables.",
+			"Its options are read from the [panorama] table of config.toml and CAPYBARA_PANORAMA_* variables.",
 		Example: "  capybara panorama a.heic b.heic c.heic\n  capybara panorama -i photos -o wide.avif --width 8000",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts.Inputs = inputs(args, input)

@@ -363,8 +363,8 @@ Global Flags:
 
 ### Configuration
 
-Any option can also be set by environment variable, e.g. `BORDER_CONTAINER_HEIGHT=200`, or in a `config.toml`
-in the working directory, your home directory or `/etc/border`. Flags win over the environment, which wins over the file.
+Any option can also be set by environment variable, e.g. `CAPYBARA_CONTAINER_HEIGHT=200`, or in a `config.toml`
+in the working directory, your home directory or `/etc/capybara`. Flags win over the environment, which wins over the file.
 
 ```toml
 width = 200
@@ -374,7 +374,7 @@ color = "AliceBlue"
 decay = 0.993
 ```
 
-`startrail`, `panorama`, `compress`, `convert`, `resize`, `rotate` and `flip` read their options from their own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
+`startrail`, `panorama`, `compress`, `convert`, `resize`, `rotate` and `flip` read their options from their own table, or from variables such as `CAPYBARA_STARTRAIL_DECAY=0.993`.
 `preset` reads [presets](#presets) from the file only.
 
 ### Development

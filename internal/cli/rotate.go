@@ -17,7 +17,7 @@ func newRotateCommand(sequential *bool) *cobra.Command {
 		Use:   "rotate [photo or folder]...",
 		Short: "Turn JPEG and PNG photos without loss.",
 		Long: "Turn JPEG and PNG photos without loss: the photos and folders given, or else those of --input.\n" +
-			"Its options are read from the [rotate] table of config.toml and BORDER_ROTATE_* variables.",
+			"Its options are read from the [rotate] table of config.toml and CAPYBARA_ROTATE_* variables.",
 		Example: "  capybara rotate --by 90\n  capybara rotate a.jpg b.jpg --by -90\n  capybara rotate --auto",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if auto == (opts.Angle != 0) {
