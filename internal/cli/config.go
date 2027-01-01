@@ -14,11 +14,11 @@ import (
 	"github.com/spf13/viper"
 )
 
-// readConfig returns the options from BORDER_* environment variables, then from
-// config.toml in the working directory, the home directory or /etc/border.
+// readConfig returns the options from CAPYBARA_* environment variables, then from
+// config.toml in the working directory, the home directory or /etc/capybara.
 func readConfig() (*viper.Viper, error) {
 	v := viper.New()
-	v.SetEnvPrefix("border")
+	v.SetEnvPrefix("capybara")
 	v.SetEnvKeyReplacer(strings.NewReplacer("-", "_", ".", "_"))
 	v.AutomaticEnv()
 
@@ -27,7 +27,7 @@ func readConfig() (*viper.Viper, error) {
 		folders = append(folders, home)
 	}
 	// Viper would also pick up files such as config.json, which belong to other programs.
-	for _, folder := range append(folders, "/etc/border") {
+	for _, folder := range append(folders, "/etc/capybara") {
 		path := filepath.Join(folder, "config.toml")
 		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -45,7 +45,7 @@ func readConfig() (*viper.Viper, error) {
 // applyConfig fills the flags not given on the command line from readConfig.
 //
 // With a table, the flags of cmd itself are read from that table of the file
-// and from BORDER_<TABLE>_*; global flags always stay at the top level. The
+// and from CAPYBARA_<TABLE>_*; global flags always stay at the top level. The
 // table of presets holds no flags.
 func applyConfig(cmd *cobra.Command, table string) error {
 	v, err := readConfig()

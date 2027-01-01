@@ -13,7 +13,7 @@ func newStarTrailCommand(sequential *bool) *cobra.Command {
 		Use:   "startrail",
 		Short: "Stack photos of the night sky into a star trail photo.",
 		Long: "Stack photos taken from a fixed tripod into a star trail photo, keeping the brightest pixels.\n" +
-			"Its options are read from the [startrail] table of config.toml and BORDER_STARTRAIL_* variables.",
+			"Its options are read from the [startrail] table of config.toml and CAPYBARA_STARTRAIL_* variables.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			opts.Workers = workers(*sequential)

@@ -34,7 +34,7 @@ style = "none"
 [preset.output]
 to = "png"
 `), 0o600))
-	t.Setenv("BORDER_OUTPUT", "elsewhere")
+	t.Setenv("CAPYBARA_OUTPUT", "elsewhere")
 	size := func(path string) image.Point {
 		img, err := imaging.Open(path)
 		require.NoError(t, err)

@@ -15,7 +15,7 @@ func newCompressCommand(sequential *bool) *cobra.Command {
 		Short: "Make JPEG and PNG photos smaller.",
 		Long: "Make JPEG and PNG photos smaller, with slimdeer, or without any loss with jpegtran and oxipng:\n" +
 			"the photos and folders given, or else those of --input.\n" +
-			"Its options are read from the [compress] table of config.toml and BORDER_COMPRESS_* variables.",
+			"Its options are read from the [compress] table of config.toml and CAPYBARA_COMPRESS_* variables.",
 		Example: "  capybara compress\n  capybara compress a.png b.jpg --quality 90",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts.Inputs = inputs(args, input)

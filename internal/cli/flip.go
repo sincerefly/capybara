@@ -17,7 +17,7 @@ func newFlipCommand(sequential *bool) *cobra.Command {
 		Use:   "flip [photo or folder]...",
 		Short: "Mirror JPEG and PNG photos without loss.",
 		Long: "Mirror JPEG and PNG photos without loss: the photos and folders given, or else those of --input.\n" +
-			"Its options are read from the [flip] table of config.toml and BORDER_FLIP_* variables.",
+			"Its options are read from the [flip] table of config.toml and CAPYBARA_FLIP_* variables.",
 		Example: "  capybara flip --horizontal\n  capybara flip a.jpg b.jpg --vertical",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if horizontal == vertical {

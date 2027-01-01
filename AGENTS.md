@@ -3,7 +3,7 @@
 ## Layout
 
 - `main.go`: signals and exit code only.
-- `internal/cli`: cobra commands, generated from `style.All()`, plus `preset`, `startrail`, `panorama`, `compress`, `convert`, `resize`, `rotate` and `flip`; option precedence is flag > `BORDER_*` env > `config.toml` > default.
+- `internal/cli`: cobra commands, generated from `style.All()`, plus `preset`, `startrail`, `panorama`, `compress`, `convert`, `resize`, `rotate` and `flip`; option precedence is flag > `CAPYBARA_*` env > `config.toml` > default.
 - `internal/pipeline`: finds photos, reads exif, runs workers, saves. The only package that touches the user's files.
 - `internal/style`: one file per style; pure `Photo` in, `image.Image` out.
 - `internal/startrail`: star trail stacking; pure frames in, one image out.

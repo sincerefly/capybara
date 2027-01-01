@@ -19,7 +19,7 @@ func newConvertCommand(sequential *bool) *cobra.Command {
 		Short: "Convert photos to JPEG, PNG, WebP or AVIF, also from HEIC and SVG.",
 		Long: "Convert JPEG, PNG, HEIC, WebP, AVIF and SVG images to JPEG, PNG, WebP or AVIF: the photos and\n" +
 			"folders given, or else those of --input. It can resize them in the same step.\n" +
-			"Its options are read from the [convert] table of config.toml and BORDER_CONVERT_* variables.",
+			"Its options are read from the [convert] table of config.toml and CAPYBARA_CONVERT_* variables.",
 		Example: "  capybara convert --to jpeg\n  capybara convert --to auto\n  capybara convert --to avif --width 2048 --height 2048\n  capybara convert logo.svg --to png --width 1024",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts.Inputs = inputs(args, input)
@@ -43,7 +43,7 @@ func newResizeCommand(sequential *bool) *cobra.Command {
 		Short: "Make photos smaller or larger, in pixels or percent.",
 		Long: "Resize JPEG, PNG, WebP and AVIF photos: the photos and folders given, or else those of --input.\n" +
 			"Photos keep their proportions: with both --width and --height, they fit into that box.\n" +
-			"Its options are read from the [resize] table of config.toml and BORDER_RESIZE_* variables.",
+			"Its options are read from the [resize] table of config.toml and CAPYBARA_RESIZE_* variables.",
 		Example: "  capybara resize --scale 50%\n  capybara resize --width 2048 --height 2048\n  capybara resize a.jpg b.jpg --width 1600",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts.Inputs = inputs(args, input)
