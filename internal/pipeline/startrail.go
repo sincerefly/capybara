@@ -25,12 +25,13 @@ const (
 )
 
 type StarTrailOptions struct {
-	Input   string // folder
-	Output  string // file
-	Decay   float64
-	Sort    string
-	KeepGPS bool // copy the location along with the other shooting information
-	Workers int
+	Input     string // folder
+	Output    string // file
+	Decay     float64
+	Sort      string
+	KeepGPS   bool // copy the location along with the other shooting information
+	Overwrite bool // replace Output if it exists
+	Workers   int
 }
 
 // StarTrail stacks every photo below opts.Input into the single photo
@@ -47,6 +48,9 @@ func StarTrail(ctx context.Context, opts StarTrailOptions) error {
 	}
 	if !hasExtension(opts.Output, extensions) {
 		return fmt.Errorf("output %q must be a file ending in %s", opts.Output, strings.Join(extensions, ", "))
+	}
+	if !opts.Overwrite && exists(opts.Output) {
+		return fmt.Errorf("output %q exists, use --overwrite to replace it", opts.Output)
 	}
 	if err := exif.Check(); err != nil {
 		return err

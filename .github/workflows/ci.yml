@@ -47,3 +47,5 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       version: ${{ needs.test.outputs.release_version }}
+    secrets:
+      HOMEBREW_TAP_KEY: ${{ secrets.HOMEBREW_TAP_KEY }}

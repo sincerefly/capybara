@@ -51,7 +51,7 @@ func TestDisplayP3IsConvertedToSRGB(t *testing.T) {
 	} {
 		in, out := t.TempDir(), t.TempDir()
 		require.NoError(t, os.WriteFile(filepath.Join(in, "a.jpg"), test.data, 0o600))
-		require.NoError(t, Run(t.Context(), Options{Input: in, Output: out}, fakeStyle{identity}))
+		require.NoError(t, Run(t.Context(), Options{Inputs: []string{in}, Output: out}, fakeStyle{identity}))
 		trail := filepath.Join(out, "trail.png")
 		require.NoError(t, StarTrail(t.Context(), trailOptions(in, trail)))
 

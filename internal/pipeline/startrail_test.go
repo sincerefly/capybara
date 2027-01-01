@@ -26,7 +26,7 @@ func writeFrame(t *testing.T, path string, width, x int) {
 }
 
 func trailOptions(in, out string) StarTrailOptions {
-	return StarTrailOptions{Input: in, Output: out, Decay: 1, Sort: SortName, Workers: 3}
+	return StarTrailOptions{Input: in, Output: out, Decay: 1, Sort: SortName, Overwrite: true, Workers: 3}
 }
 
 func TestStarTrailFadesInNumericOrder(t *testing.T) {

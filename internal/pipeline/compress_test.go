@@ -68,7 +68,7 @@ func meanDifference(a, b *image.NRGBA) float64 {
 }
 
 func compressOptions(in, out string) CompressOptions {
-	return CompressOptions{Input: in, Output: out, Quality: 80, Workers: 4}
+	return CompressOptions{Inputs: []string{in}, Output: out, Quality: 80, Workers: 4}
 }
 
 func TestCompress(t *testing.T) {

@@ -25,6 +25,9 @@ const (
 	noStyle     = "none"
 )
 
+// notInPresets are the options of the command alone.
+var notInPresets = []string{"input", "output", "overwrite"}
+
 // settings are the options of a preset by name, as text.
 type settings map[string]string
 
@@ -36,6 +39,7 @@ var builtInPresets = map[string]settings{
 
 func newPresetCommand(sequential *bool) *cobra.Command {
 	var input, output string
+	var overwrite bool
 
 	cmd := &cobra.Command{
 		Use:   "preset [name]...",
@@ -60,11 +64,11 @@ func newPresetCommand(sequential *bool) *cobra.Command {
 			}
 			given := settings{}
 			cmd.LocalNonPersistentFlags().VisitAll(func(f *pflag.Flag) {
-				if f.Changed && f.Name != "input" && f.Name != "output" {
+				if f.Changed && !slices.Contains(notInPresets, f.Name) {
 					given[f.Name] = f.Value.String()
 				}
 			})
-			opts := pipeline.PresetOptions{Inputs: []string{input}, Output: output, Workers: workers(*sequential)}
+			opts := pipeline.PresetOptions{Inputs: []string{input}, Output: output, Overwrite: overwrite, Workers: workers(*sequential)}
 			for _, name := range names {
 				name = strings.ToLower(name) // as in config.toml
 				if slices.ContainsFunc(opts.Presets, func(p pipeline.Preset) bool { return p.Name == name }) {
@@ -81,6 +85,7 @@ func newPresetCommand(sequential *bool) *cobra.Command {
 	}
 	bindInput(cmd, &input)
 	cmd.Flags().StringVarP(&output, "output", "o", "output", "specify output folder, outside the input folder")
+	bindOverwrite(cmd, &overwrite)
 	// These are only parsed: newPreset applies them over the preset.
 	var styleName string
 	cmd.Flags().StringVar(&styleName, styleKey, "", "style of the border, or none")
@@ -89,7 +94,7 @@ func newPresetCommand(sequential *bool) *cobra.Command {
 		cmd.Flags().AddFlagSet(styleFlags(s))
 	}
 	cmd.Flags().VisitAll(func(f *pflag.Flag) {
-		if f.Name == "input" || f.Name == "output" {
+		if slices.Contains(notInPresets, f.Name) {
 			return
 		}
 		// The defaults depend on the preset. Help leaves out these values.

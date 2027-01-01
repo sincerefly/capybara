@@ -61,6 +61,7 @@ func bindConversion(cmd *cobra.Command, opts *pipeline.ConvertOptions) {
 	bindSize(cmd.Flags(), &opts.Size)
 	cmd.Flags().Float64VarP(&opts.Quality, "quality", "q", 80, qualityUsage)
 	bindKeepGPS(cmd, &opts.KeepGPS)
+	bindOverwrite(cmd, &opts.Overwrite)
 }
 
 const qualityUsage = "visual quality to keep, a SSIMULACRA2 score from 0 to 100, except for png"

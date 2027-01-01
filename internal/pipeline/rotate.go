@@ -18,7 +18,9 @@ type RotateOptions struct {
 	Mirror  bool // flip from left to right, before turning
 	Angle   int  // clockwise as seen by the viewer, a multiple of 90; 0 only makes photos upright
 	KeepGPS bool // keep the location along with the other shooting information
-	Workers int
+	// Overwrite replaces results that exist. Otherwise their photos are skipped.
+	Overwrite bool
+	Workers   int
 }
 
 // Rotate saves every JPEG and PNG of opts.Inputs upright, flipped if
@@ -34,8 +36,11 @@ func Rotate(ctx context.Context, opts RotateOptions) error {
 		return err
 	}
 	photos, err := collect(opts.Inputs, opts.Output, extensions...)
-	if err != nil || len(photos) == 0 {
+	if err != nil {
 		return err
+	}
+	if photos = pending(photos, opts.Overwrite); len(photos) == 0 {
+		return nil
 	}
 	for _, p := range photos {
 		if compress.FormatOf(p.source) != compress.PNG {
@@ -48,9 +53,9 @@ func Rotate(ctx context.Context, opts RotateOptions) error {
 
 	return forEach(ctx, opts.Workers, photos, func(p photo) error {
 		note := ""
-		_, _, _, err := saveTo(p.source, p.target, func() (_ string, err error) {
-			note, err = rotatePhoto(ctx, p.source, p.target, opts.Mirror, angle, opts.KeepGPS)
-			return p.target, err
+		_, _, _, err := saveTo(p.source, p.target, func(target string) (_ string, err error) {
+			note, err = rotatePhoto(ctx, p.source, target, opts.Mirror, angle, opts.KeepGPS)
+			return target, err
 		})
 		if err != nil {
 			return fmt.Errorf("%s: %w", p.source, err)

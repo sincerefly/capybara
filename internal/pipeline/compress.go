@@ -17,15 +17,17 @@ import (
 const maxLossyWorkers = 2
 
 type CompressOptions struct {
-	Input    string  // folder or photo
-	Output   string  // folder
-	Lossless bool    // keep every pixel
-	Quality  float64 // SSIMULACRA2 score to keep, 0 to 100, unless Lossless
-	KeepGPS  bool    // keep the location along with the other shooting information
-	Workers  int
+	Inputs   []string // folders or photos
+	Output   string   // folder
+	Lossless bool     // keep every pixel
+	Quality  float64  // SSIMULACRA2 score to keep, 0 to 100, unless Lossless
+	KeepGPS  bool     // keep the location along with the other shooting information
+	// Overwrite replaces results that exist. Otherwise their photos are skipped.
+	Overwrite bool
+	Workers   int
 }
 
-// Compress saves a smaller version of every photo below opts.Input into the
+// Compress saves a smaller version of every photo of opts.Inputs into the
 // same relative path below opts.Output. Photos that cannot get smaller keep
 // their image data. Like Run, it continues after failures.
 func Compress(ctx context.Context, opts CompressOptions) error {
@@ -35,9 +37,12 @@ func Compress(ctx context.Context, opts CompressOptions) error {
 	if err := exif.Check(); err != nil {
 		return err
 	}
-	photos, err := collect([]string{opts.Input}, opts.Output, extensions...)
-	if err != nil || len(photos) == 0 {
+	photos, err := collect(opts.Inputs, opts.Output, extensions...)
+	if err != nil {
 		return err
+	}
+	if photos = pending(photos, opts.Overwrite); len(photos) == 0 {
+		return nil
 	}
 	how := compress.Options{Lossless: opts.Lossless, Quality: opts.Quality}
 	type job struct {
@@ -81,16 +86,21 @@ func Compress(ctx context.Context, opts CompressOptions) error {
 
 // compressPhoto returns the sizes of source and target.
 func compressPhoto(ctx context.Context, source, target string, method compress.Method, how compress.Options, keepGPS bool) (from, to int64, err error) {
-	_, from, to, err = saveTo(source, target, func() (string, error) {
+	_, from, to, err = saveTo(source, target, func(target string) (string, error) {
 		if err := method.Run(ctx, source, target, how); err != nil {
+			return "", err
+		}
+		if err := exif.Replace(source, target, keepGPS); err != nil {
+			return "", err
+		}
+		before, err := os.Stat(source)
+		if err != nil {
+			return "", err
+		}
+		after, err := os.Stat(target)
+		if err != nil || after.Size() < before.Size() {
 			return target, err
 		}
-		return target, exif.Replace(source, target, keepGPS)
-	})
-	if err != nil || to < from {
-		return from, to, err
-	}
-	_, from, to, err = saveTo(source, target, func() (string, error) {
 		return target, copyPhoto(source, target, keepGPS)
 	})
 	return from, to, err

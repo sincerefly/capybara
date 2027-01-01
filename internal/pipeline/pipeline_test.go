@@ -39,7 +39,7 @@ func TestRunMirrorsInputTree(t *testing.T) {
 	writePhoto(t, filepath.Join(in, "sub/deep/b.jpeg"), 1)
 	require.NoError(t, os.WriteFile(filepath.Join(in, "notes.txt"), []byte("x"), 0o600))
 
-	require.NoError(t, Run(t.Context(), Options{Input: in, Output: out, Workers: 4}, fakeStyle{identity}))
+	require.NoError(t, Run(t.Context(), Options{Inputs: []string{in}, Output: out, Workers: 4}, fakeStyle{identity}))
 	assert.FileExists(t, filepath.Join(out, "a.PNG"))
 	assert.FileExists(t, filepath.Join(out, "sub/deep/b.jpeg"))
 	assert.NoFileExists(t, filepath.Join(out, "notes.txt"))
@@ -52,7 +52,7 @@ func TestRunContinuesAfterFailures(t *testing.T) {
 	writePhoto(t, filepath.Join(in, "c-good.png"), 1)
 
 	errBad := errors.New("bad photo")
-	err := Run(t.Context(), Options{Input: in, Output: out, Workers: 1}, fakeStyle{func(p style.Photo) (image.Image, error) {
+	err := Run(t.Context(), Options{Inputs: []string{in}, Output: out, Workers: 1}, fakeStyle{func(p style.Photo) (image.Image, error) {
 		if p.Image.Bounds().Dx() == 2 {
 			return nil, errBad
 		}
@@ -71,7 +71,7 @@ func TestRunStopsWhenCanceled(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	rendered := 0
-	err := Run(ctx, Options{Input: in, Output: t.TempDir(), Workers: 1}, fakeStyle{func(p style.Photo) (image.Image, error) {
+	err := Run(ctx, Options{Inputs: []string{in}, Output: t.TempDir(), Workers: 1}, fakeStyle{func(p style.Photo) (image.Image, error) {
 		rendered++
 		cancel()
 		return p.Image, nil
@@ -82,8 +82,8 @@ func TestRunStopsWhenCanceled(t *testing.T) {
 
 func TestRunInputErrors(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing")
-	assert.Error(t, Run(t.Context(), Options{Input: missing, Output: t.TempDir()}, fakeStyle{identity}))
-	assert.NoError(t, Run(t.Context(), Options{Input: t.TempDir(), Output: t.TempDir()}, fakeStyle{identity}), "empty folder")
+	assert.Error(t, Run(t.Context(), Options{Inputs: []string{missing}, Output: t.TempDir()}, fakeStyle{identity}))
+	assert.NoError(t, Run(t.Context(), Options{Inputs: []string{t.TempDir()}, Output: t.TempDir()}, fakeStyle{identity}), "empty folder")
 }
 
 func TestSkippedImagesAreReported(t *testing.T) {

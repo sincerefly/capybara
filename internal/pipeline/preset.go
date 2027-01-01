@@ -28,7 +28,9 @@ type PresetOptions struct {
 	Inputs  []string // folders or photos
 	Output  string   // folder, gets one folder per preset
 	Presets []Preset
-	Workers int
+	// Overwrite replaces results that exist. Otherwise their photos are skipped.
+	Overwrite bool
+	Workers   int
 }
 
 // ApplyPresets saves every photo of opts.Inputs once per preset. It checks all
@@ -39,7 +41,7 @@ func ApplyPresets(ctx context.Context, opts PresetOptions) error {
 	}
 	conversions := make([]conversion, len(opts.Presets))
 	for i, p := range opts.Presets {
-		c := conversion{to: compress.AutoName, style: p.Style, size: p.Size, quality: p.Quality, keepGPS: p.KeepGPS, workers: opts.Workers}
+		c := conversion{to: compress.AutoName, style: p.Style, size: p.Size, quality: p.Quality, keepGPS: p.KeepGPS, overwrite: opts.Overwrite, workers: opts.Workers}
 		var err error
 		if !strings.EqualFold(p.To, compress.AutoName) {
 			c.to, err = compress.ParseFormat(p.To)
@@ -61,7 +63,7 @@ func ApplyPresets(ctx context.Context, opts PresetOptions) error {
 	}
 	jobs := make([][]conversionJob, len(opts.Presets))
 	var methods []compress.Method
-	needsExif := false
+	var dated []string // sources whose metadata a style needs
 	for i, p := range opts.Presets {
 		targets := slices.Clone(photos)
 		for j := range targets {
@@ -76,27 +78,28 @@ func ApplyPresets(ctx context.Context, opts PresetOptions) error {
 			return err
 		}
 		methods = append(methods, needed...)
-		needsExif = needsExif || p.Style != nil && p.Style.Spec().NeedsExif
+		if p.Style != nil && p.Style.Spec().NeedsExif {
+			for _, j := range jobs[i] {
+				dated = append(dated, j.source)
+			}
+		}
 	}
 	if err := compress.Check(methods); err != nil {
 		return err
 	}
 
-	if needsExif {
-		sources := make([]string, len(photos))
-		for i, p := range photos {
-			sources[i] = p.source
-		}
-		results, err := exif.Read(sources)
+	if len(dated) > 0 {
+		slices.Sort(dated)
+		dated = slices.Compact(dated)
+		results, err := exif.Read(dated)
 		if err != nil {
 			return err
 		}
-		for i, p := range opts.Presets {
-			if p.Style == nil || !p.Style.Spec().NeedsExif {
-				continue
-			}
-			for j := range jobs[i] {
-				jobs[i][j].exif = results[j]
+		for _, jobs := range jobs {
+			for i := range jobs {
+				if at, found := slices.BinarySearch(dated, jobs[i].source); found {
+					jobs[i].exif = results[at]
+				}
 			}
 		}
 	}
@@ -106,7 +109,10 @@ func ApplyPresets(ctx context.Context, opts PresetOptions) error {
 		if ctx.Err() != nil {
 			break // already reported
 		}
-		slog.Info("applying", "preset", p.Name, "photos", len(photos))
+		if len(jobs[i]) == 0 {
+			continue
+		}
+		slog.Info("applying", "preset", p.Name, "photos", len(jobs[i]))
 		if err := conversions[i].run(ctx, jobs[i]); err != nil {
 			errs = append(errs, fmt.Errorf("preset %s: %w", p.Name, err))
 		}

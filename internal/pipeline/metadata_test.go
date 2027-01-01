@@ -20,7 +20,7 @@ func TestResultsKeepShootingInformation(t *testing.T) {
 	require.NoError(t, err, string(output))
 
 	photo, trail := filepath.Join(out, "a.jpg"), filepath.Join(out, "trail.jpg")
-	require.NoError(t, Run(t.Context(), Options{Input: in, Output: out}, fakeStyle{identity}))
+	require.NoError(t, Run(t.Context(), Options{Inputs: []string{in}, Output: out}, fakeStyle{identity}))
 	require.NoError(t, StarTrail(t.Context(), trailOptions(in, trail)))
 
 	results, err := exif.Read([]string{photo, trail})
@@ -36,7 +36,7 @@ func TestMissingExiftoolFailsBeforeSaving(t *testing.T) {
 	writePhoto(t, filepath.Join(in, "a.jpg"), 8)
 	t.Setenv("PATH", "")
 
-	assert.ErrorContains(t, Run(t.Context(), Options{Input: in, Output: out}, fakeStyle{identity}), "brew install exiftool")
+	assert.ErrorContains(t, Run(t.Context(), Options{Inputs: []string{in}, Output: out}, fakeStyle{identity}), "brew install exiftool")
 	assert.ErrorContains(t, StarTrail(t.Context(), trailOptions(in, filepath.Join(out, "trail.jpg"))), "brew install exiftool")
 	entries, err := os.ReadDir(out)
 	require.NoError(t, err)
