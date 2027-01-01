@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/sincerefly/capybara/internal/tool"
@@ -25,15 +26,26 @@ var uv = tool.Tool{
 	Website: "https://docs.astral.sh/uv/getting-started/installation/",
 }
 
+// uvArgs run Python with what stitch.py needs. They are not in the script, as uv
+// would then install them again for every path the script is saved to.
+var uvArgs = []string{
+	"run", "--quiet", "--no-project",
+	"--python", ">=3.11,<3.14", // that numpy has ready builds for
+	"--with", "numpy==2.2.6",
+	"--with", "opencv-python-headless==5.1.0.95",
+	"python",
+}
+
 // Check returns an error explaining how to install uv if it is not on the PATH.
 func Check() error { return uv.Check() }
 
 // Request is described in stitch.py.
 type Request struct {
-	Photos []string  `json:"photos"`
-	Focals []float64 `json:"focals"`
-	Crop   bool      `json:"crop"`
-	Output string    `json:"output"`
+	Photos  []string  `json:"photos"`
+	Focals  []float64 `json:"focals"`
+	Crop    bool      `json:"crop"`
+	Preview bool      `json:"preview"`
+	Output  string    `json:"output"`
 }
 
 // MissingError holds the indexes of photos that do not fit to the others.
@@ -59,7 +71,7 @@ func Stitch(ctx context.Context, r Request) error {
 		return err
 	}
 
-	cmd := exec.CommandContext(ctx, uv.Name, "run", "--quiet", "--script", program, request)
+	cmd := exec.CommandContext(ctx, uv.Name, slices.Concat(uvArgs, []string{program, request})...)
 	// uv passes an interrupt on to Python, but could not do so if killed.
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 	cmd.WaitDelay = 5 * time.Second

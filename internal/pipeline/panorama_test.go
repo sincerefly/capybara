@@ -121,6 +121,20 @@ func TestPanorama(t *testing.T) {
 	assert.Contains(t, tags, "12:00:05", "information of the first photo by time")
 	assert.NotContains(t, exiftool(t, "-a", "-s", whole.Output), "GPS")
 
+	preview := options("whole.png")
+	preview.Preview, preview.NoCrop = true, true
+	before, err := os.ReadFile(whole.Output)
+	require.NoError(t, err)
+	previewed := filepath.Join(out, "whole-preview.jpg")
+	require.NoError(t, os.WriteFile(previewed, []byte("the last preview"), 0o600))
+	require.NoError(t, Panorama(t.Context(), preview))
+	img = seen(t, previewed)
+	assert.Equal(t, size, img.Rect.Size(), "these photos are too small to be reduced")
+	assert.Greater(t, img.NRGBAAt(0, 0).G, uint8(240), "no photo reaches the corner")
+	after, err := os.ReadFile(whole.Output)
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "a preview leaves the result alone")
+
 	small := options("small.webp")
 	small.Size = compress.Size{Width: 300}
 	exiftool(t, "-q", "-overwrite_original", "-CreateDate=", "-FocalLengthIn35mmFormat=", in) // must be guessed

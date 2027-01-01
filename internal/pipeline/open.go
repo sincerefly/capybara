@@ -2,9 +2,7 @@ package pipeline
 
 import (
 	"image"
-	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 
 	"github.com/kovidgoyal/imaging"
@@ -13,18 +11,15 @@ import (
 
 // open loads a photo upright and in sRGB.
 //
-// It returns what imaging.Open does, but converts JPEG photos with an RGB
-// profile, such as the Display P3 of iPhones, several times faster.
+// It returns what imaging.Open does, but converts photos with an RGB profile,
+// such as the Display P3 of iPhones, several times faster.
 func open(path string) (image.Image, error) {
-	if strings.EqualFold(filepath.Ext(path), ".png") {
-		return imaging.Open(path)
-	}
 	photo, err := imaging.OpenAll(path, imaging.ColorSpace(imaging.NO_CHANGE_OF_COLORSPACE))
 	if err != nil {
 		return nil, err
 	}
-	if photo.Metadata.Format != imaging.JPEG {
-		return imaging.Open(path) // misnamed
+	if photo.Metadata.CICP.IsSet {
+		return imaging.Open(path) // goes before the profile
 	}
 	profile, err := photo.Metadata.ICCProfile()
 	if err != nil {
@@ -33,7 +28,7 @@ func open(path string) (image.Image, error) {
 	if profile == nil || profile.IsSRGB() {
 		return photo.SingleFrame(), nil
 	}
-	if profile.Header.DataColorSpace != icc.ColorSpaceRGB {
+	if profile.Header.DataColorSpace != icc.ColorSpaceRGB || !isSimple(photo.SingleFrame()) {
 		return imaging.Open(path)
 	}
 	// The settings are the defaults of imaging.Open.
@@ -44,6 +39,15 @@ func open(path string) (image.Image, error) {
 	img := imaging.Clone(photo.SingleFrame())
 	convertColors(img, pipeline.Transform)
 	return img, nil
+}
+
+// isSimple reports whether img has 8 bits per color, like all JPEGs and most PNGs.
+func isSimple(img image.Image) bool {
+	switch img.(type) {
+	case *image.YCbCr, *image.NRGBA, *imaging.NRGB:
+		return true
+	}
+	return false
 }
 
 // convertColors applies transform, which takes and returns values from 0 to 1,
