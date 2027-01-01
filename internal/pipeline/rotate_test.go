@@ -41,26 +41,33 @@ func TestRotateFromEveryOrientation(t *testing.T) {
 	photos, err := os.ReadDir(in)
 	require.NoError(t, err)
 
-	turns := map[int]func(image.Image) image.Image{
-		0: func(img image.Image) image.Image { return img }, 90: imaging.Rotate270, 180: imaging.Rotate180, -90: imaging.Rotate90, // the library counts counterclockwise
+	type change struct {
+		mirror bool
+		angle  int
 	}
-	for angle, turn := range turns {
-		out := t.TempDir()
-		require.NoError(t, Rotate(t.Context(), rotateOptions(in, out, angle)))
+	turns := map[change]func(image.Image) image.Image{
+		{false, 0}: func(img image.Image) image.Image { return img }, {false, 90}: imaging.Rotate270, {false, 180}: imaging.Rotate180, {false, -90}: imaging.Rotate90, // the library counts counterclockwise
+		{true, 0}: func(img image.Image) image.Image { return imaging.FlipH(img) }, {true, 180}: func(img image.Image) image.Image { return imaging.FlipV(img) },
+	}
+	for change, turn := range turns {
+		out, angle := t.TempDir(), change.angle
+		opts := rotateOptions(in, out, angle)
+		opts.Mirror = change.mirror
+		require.NoError(t, Rotate(t.Context(), opts))
 		for _, entry := range photos {
 			name := entry.Name()
 			path := filepath.Join(out, name)
 			want, got := imaging.Clone(turn(seen(t, filepath.Join(in, name)))), seen(t, path)
-			if !assert.Equal(t, want.Rect.Size(), got.Rect.Size(), "%s by %d", name, angle) {
+			if !assert.Equal(t, want.Rect.Size(), got.Rect.Size(), "%s by %v", name, change) {
 				continue
 			}
 			if filepath.Ext(name) == ".png" {
-				assert.Equal(t, want.Pix, got.Pix, "%s by %d", name, angle)
+				assert.Equal(t, want.Pix, got.Pix, "%s by %v", name, change)
 			} else { // decoders smooth colors a bit differently once turned
-				assert.Less(t, meanDifference(want, got), 1.0, "%s by %d", name, angle)
+				assert.Less(t, meanDifference(want, got), 1.0, "%s by %v", name, change)
 			}
 
-			if angle != 90 {
+			if angle != 90 && !change.mirror {
 				continue
 			}
 			tags := exiftool(t, "-a", "-s", "-n", path)
@@ -70,8 +77,8 @@ func TestRotateFromEveryOrientation(t *testing.T) {
 			if name[0] == 'c' {
 				continue
 			}
-			assert.Regexp(t, `(?m)^Orientation +: 1$`, tags, "%s by %d", name, angle)
-			assert.Regexp(t, `(?m)^ExifImageWidth +: `+strconv.Itoa(got.Rect.Dx())+`$`, tags, "%s by %d", name, angle)
+			assert.Regexp(t, `(?m)^Orientation +: 1$`, tags, "%s by %v", name, change)
+			assert.Regexp(t, `(?m)^ExifImageWidth +: `+strconv.Itoa(got.Rect.Dx())+`$`, tags, "%s by %v", name, change)
 			if name[0] == 'w' {
 				assert.Contains(t, tags, "Display P3", name)
 			}

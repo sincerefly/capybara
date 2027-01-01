@@ -15,14 +15,15 @@ import (
 type RotateOptions struct {
 	Inputs  []string // folders or photos
 	Output  string
+	Mirror  bool // flip from left to right, before turning
 	Angle   int  // clockwise as seen by the viewer, a multiple of 90; 0 only makes photos upright
 	KeepGPS bool // keep the location along with the other shooting information
 	Workers int
 }
 
-// Rotate saves every JPEG and PNG of opts.Inputs upright and turned by
-// opts.Angle to opts.Output, without loss. JPEGs for which that is impossible
-// keep their pixels and are marked as turned instead. Like Run, it continues
+// Rotate saves every JPEG and PNG of opts.Inputs upright, flipped if
+// opts.Mirror is set, and turned by opts.Angle to opts.Output, without loss.
+// JPEGs for which that is impossible keep their pixels and are marked instead. Like Run, it continues
 // after failures.
 func Rotate(ctx context.Context, opts RotateOptions) error {
 	angle, err := rotate.ParseAngle(opts.Angle)
@@ -48,7 +49,7 @@ func Rotate(ctx context.Context, opts RotateOptions) error {
 	return forEach(ctx, opts.Workers, photos, func(p photo) error {
 		note := ""
 		_, _, _, err := saveTo(p.source, p.target, func() (_ string, err error) {
-			note, err = rotatePhoto(ctx, p.source, p.target, angle, opts.KeepGPS)
+			note, err = rotatePhoto(ctx, p.source, p.target, opts.Mirror, angle, opts.KeepGPS)
 			return p.target, err
 		})
 		if err != nil {
@@ -63,10 +64,13 @@ func Rotate(ctx context.Context, opts RotateOptions) error {
 	})
 }
 
-func rotatePhoto(ctx context.Context, source, target string, angle int, keepGPS bool) (note string, err error) {
+func rotatePhoto(ctx context.Context, source, target string, mirror bool, angle int, keepGPS bool) (note string, err error) {
 	marked, err := rotate.Read(source)
 	if err != nil {
 		return "", err
+	}
+	if mirror {
+		marked = marked.Mirrored()
 	}
 	needed := marked.Turned(angle)
 	left := rotate.Upright // to do by viewers
@@ -78,7 +82,7 @@ func rotatePhoto(ctx context.Context, source, target string, angle int, keepGPS 
 	default:
 		err = rotate.JPEG(ctx, source, target, needed)
 		if errors.Is(err, rotate.ErrNotPerfect) {
-			note = "only marked as turned, as its size does not allow turning it without loss"
+			note = "only marked to be shown this way, as its size does not allow moving the pixels without loss"
 			left = needed
 			err = copyFile(source, target)
 		}

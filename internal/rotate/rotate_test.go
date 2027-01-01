@@ -29,6 +29,15 @@ func TestTurned(t *testing.T) {
 	}
 }
 
+func TestMirrored(t *testing.T) {
+	for o, want := range map[Orientation]Orientation{ // as in the table below
+		Upright: FlipHorizontal, Rotate180: FlipVertical, Transpose: Rotate90, Transverse: Rotate270,
+	} {
+		assert.Equal(t, want, o.Mirrored())
+		assert.Equal(t, o, want.Mirrored())
+	}
+}
+
 // Each result is written as rows of the numbers of the source pixels:
 //
 //	1 2 3

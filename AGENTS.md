@@ -3,14 +3,14 @@
 ## Layout
 
 - `main.go`: signals and exit code only.
-- `internal/cli`: cobra commands, generated from `style.All()`, plus `preset`, `startrail`, `compress`, `convert`, `resize` and `rotate`; option precedence is flag > `BORDER_*` env > `config.toml` > default.
+- `internal/cli`: cobra commands, generated from `style.All()`, plus `preset`, `startrail`, `compress`, `convert`, `resize`, `rotate` and `flip`; option precedence is flag > `BORDER_*` env > `config.toml` > default.
 - `internal/pipeline`: finds photos, reads exif, runs workers, saves. The only package that touches the user's files.
 - `internal/style`: one file per style; pure `Photo` in, `image.Image` out.
 - `internal/startrail`: star trail stacking; pure frames in, one image out.
 - `internal/render`: canvas and text primitives shared by styles.
 - `internal/exif`: exiftool wrapper and per-maker fixes.
 - `internal/compress`: chooses the external programs to compress or convert a photo, and runs them.
-- `internal/rotate`: turns JPEG with jpegtran and PNG in Go, without loss.
+- `internal/rotate`: turns and flips JPEG with jpegtran and PNG in Go, without loss.
 - `internal/tool`: checks for and runs external programs.
 - `internal/assets`: embedded fonts and logos.
 
