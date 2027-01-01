@@ -159,8 +159,8 @@ height = 1080
 ```
 
 Presets take the options of `convert` and of their style, whose `width` is called `border-width` here. They read the same
-formats as `convert`, including HEIC, and need the same tools. All styles but `simple` print shooting information, and
-`melon` fails for photos without a shooting time or from makers it has no logo for.
+formats as `convert`, including HEIC, and need the same tools. All styles but `simple` print shooting information;
+`melon` and `pineapple` fail for photos without a shooting time.
 
 ### Star Trails
 

@@ -128,3 +128,35 @@ func TestDatedStylesRejectMissingDate(t *testing.T) {
 		assert.Error(t, err, s.Spec().Name)
 	}
 }
+
+func TestMelonColumnsDoNotOverlap(t *testing.T) {
+	white := color.RGBA{R: 255, G: 255, B: 255, A: 255}
+	// gap returns the widest space between inked columns below the photo.
+	gap := func(size image.Point, lens string) int {
+		p := photo(size.X, size.Y, white)
+		p.Exif.Make, p.Exif.LensModel = "", lens // no logo
+		out, err := setup(t, &Melon{}, "-w", "20").Render(p)
+		require.NoError(t, err)
+		text := inked(out, white)
+		require.False(t, text.Empty())
+		assert.LessOrEqual(t, text.Max.X, out.Bounds().Dx()-20, "%s runs into the border", lens)
+		widest, empty := 0, 0
+		for x := text.Min.X; x < text.Max.X; x++ {
+			empty++
+			for y := text.Min.Y; y < text.Max.Y; y++ {
+				if out.At(x, y) != white {
+					empty = 0
+					break
+				}
+			}
+			widest = max(widest, empty)
+		}
+		return widest
+	}
+	const long = "NIKKOR Z DX 18-140mm f/3.5-6.3 VR"
+	for _, size := range []image.Point{{1500, 1000}, {1000, 1500}, {3000, 4000}, {3712, 5568}} {
+		for _, lens := range []string{"", long, long + " " + long} {
+			assert.Greater(t, gap(size, lens), 90, "%v %q", size, lens)
+		}
+	}
+}

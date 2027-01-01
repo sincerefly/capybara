@@ -91,15 +91,36 @@ func (s *Melon) Render(photo Photo) (image.Image, error) {
 	if lens == "" {
 		lens = "Built-in Lens " + photo.Exif.FocalLength35
 	}
-	exposure := text(photo.Exif.Exposure(), assets.AlibabaPuHuiTiBold)
+	date := taken.Format("2006-01-02 15:04:05")
 
 	dc := gg.NewContextForRGBA(canvas)
-	exposureWidth, _, err := exposure.Measure(dc)
+	// columns measures both columns at the current font size. The right one is
+	// as wide as the exposure.
+	columns := func() (left, right float64, err error) {
+		lensWidth, _, err := text(lens, assets.AlibabaPuHuiTiBold).Measure(dc)
+		if err != nil {
+			return 0, 0, err
+		}
+		modelWidth, _, err := text(photo.Exif.Model, assets.AlibabaPuHuiTiLight).Measure(dc)
+		if err != nil {
+			return 0, 0, err
+		}
+		right, _, err = text(photo.Exif.Exposure(), assets.AlibabaPuHuiTiBold).Measure(dc)
+		return max(lensWidth, modelWidth), right, err
+	}
+	leftWidth, rightWidth, err := columns()
 	if err != nil {
 		return nil, err
 	}
 	left := float64(border + logo.Bounds().Dx() + textMargin)
-	right := float64(width-border-textMargin) - exposureWidth
+	rightEnd := float64(width - border - textMargin)
+	if space := rightEnd - left - 2*textMargin; leftWidth+rightWidth > space {
+		fontSize = max(1, fontSize*space/(leftWidth+rightWidth))
+		if _, rightWidth, err = columns(); err != nil {
+			return nil, err
+		}
+	}
+	right := rightEnd - rightWidth
 	top := float64(containerTop+container/4) + fontSize
 	bottom := float64(containerTop + container/4*3)
 
@@ -109,8 +130,8 @@ func (s *Melon) Render(photo Photo) (image.Image, error) {
 	}{
 		{text(lens, assets.AlibabaPuHuiTiBold), left, top},
 		{text(photo.Exif.Model, assets.AlibabaPuHuiTiLight), left, bottom},
-		{exposure, right, top},
-		{text(taken.Format("2006-01-02 15:04:05"), assets.AlibabaPuHuiTiLight), right, bottom},
+		{text(photo.Exif.Exposure(), assets.AlibabaPuHuiTiBold), right, top},
+		{text(date, assets.AlibabaPuHuiTiLight), right, bottom},
 	} {
 		if err := line.Draw(dc, line.x, line.y); err != nil {
 			return nil, err
