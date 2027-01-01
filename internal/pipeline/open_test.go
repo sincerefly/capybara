@@ -12,6 +12,8 @@ import (
 	"github.com/kovidgoyal/imaging"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/sincerefly/capybara/internal/exif"
 )
 
 func TestConvertColorsMatchesTransformOfEveryPixel(t *testing.T) {
@@ -45,10 +47,30 @@ func TestOpenMatchesImaging(t *testing.T) {
 	require.NoError(t, imaging.Encode(&png, colors, imaging.PNG))
 	plain := jpg.Bytes()
 
+	withProfile := func(img image.Image) []byte {
+		path := filepath.Join(t.TempDir(), "p3.png")
+		require.NoError(t, imaging.Save(img, path))
+		require.NoError(t, exif.CopyProfile("../../input/iphone11.jpg", path))
+		data, err := os.ReadFile(path)
+		require.NoError(t, err)
+		return data
+	}
+	transparent := imaging.Clone(colors)
+	deep := image.NewNRGBA64(colors.Rect)
+	for i := range colors.Pix {
+		if i%4 == 3 {
+			transparent.Pix[i] = uint8(random.Uint32())
+		}
+		deep.Pix[2*i], deep.Pix[2*i+1] = colors.Pix[i], uint8(random.Uint32())
+	}
+
 	for name, data := range map[string][]byte{
-		"plain":        plain,
-		"display p3":   slices.Concat(plain[:2], iccSegment(t, "../../input/iphone11.jpg"), plain[2:]),
-		"misnamed png": png.Bytes(),
+		"plain":              plain,
+		"display p3":         slices.Concat(plain[:2], iccSegment(t, "../../input/iphone11.jpg"), plain[2:]),
+		"misnamed png":       png.Bytes(),
+		"display p3 png":     withProfile(colors),
+		"transparent p3 png": withProfile(transparent),
+		"16-bit p3 png":      withProfile(deep),
 	} {
 		path := filepath.Join(t.TempDir(), "a.jpg")
 		require.NoError(t, os.WriteFile(path, data, 0o600))

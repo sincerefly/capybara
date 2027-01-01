@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -27,6 +28,7 @@ type PanoramaOptions struct {
 	Inputs    []string      // folders or photos
 	Output    string        // file
 	NoCrop    bool          // keep the uneven border, transparent or, for JPEG, white
+	Preview   bool          // only save a small JPEG beside Output, ignoring Size and Quality
 	Size      compress.Size // of the result
 	Quality   float64       // SSIMULACRA2 score to keep, 0 to 100, except for PNG
 	KeepGPS   bool          // keep the location along with the other shooting information
@@ -47,6 +49,11 @@ func Panorama(ctx context.Context, opts PanoramaOptions) error {
 	}
 	if err := errors.Join(exif.Check(), panorama.Check()); err != nil {
 		return err
+	}
+	if opts.Preview {
+		// Another name, so that the preview is not in the way of the result.
+		opts.Output = strings.TrimSuffix(opts.Output, filepath.Ext(opts.Output)) + "-preview.jpg"
+		opts.Overwrite = true
 	}
 	photos, err := panoramaPhotos(opts.Inputs, opts.Output)
 	if err != nil {
@@ -89,7 +96,7 @@ func Panorama(ctx context.Context, opts PanoramaOptions) error {
 	}
 	slog.Info("stitching", "photos", len(photos), "first", photos[0], "last", photos[len(photos)-1], "note", "the first time, uv downloads OpenCV")
 
-	request := panorama.Request{Crop: !opts.NoCrop, Output: stitched}
+	request := panorama.Request{Crop: !opts.NoCrop, Preview: opts.Preview, Output: stitched}
 	indexes := make([]int, len(photos))
 	for i := range photos {
 		indexes[i] = i
@@ -117,7 +124,12 @@ func Panorama(ctx context.Context, opts PanoramaOptions) error {
 	}
 
 	_, _, size, err := saveTo(photos[0], opts.Output, func(target string) (string, error) {
-		err := save.Run(ctx, stitched, target, compress.Options{Quality: opts.Quality, Size: opts.Size})
+		var err error
+		if opts.Preview {
+			err = savePreview(stitched, target)
+		} else {
+			err = save.Run(ctx, stitched, target, compress.Options{Quality: opts.Quality, Size: opts.Size})
+		}
 		if errors.Is(err, compress.ErrUnchanged) {
 			lossless := compress.Options{Lossless: true}
 			err = compress.Choose(stitched, lossless).Run(ctx, stitched, target, lossless)
@@ -131,7 +143,20 @@ func Panorama(ctx context.Context, opts PanoramaOptions) error {
 		return err
 	}
 	slog.Info("saved", "path", opts.Output, "size", fmt.Sprintf("%d KB", (size+500)/1000))
+	if opts.Preview {
+		slog.Info("this is a small preview, run again without --preview for the full panorama")
+	}
 	return nil
+}
+
+// savePreview saves the PNG source as a JPEG, on white. It is much faster than
+// searching for the smallest file of some quality.
+func savePreview(source, target string) error {
+	img, err := imaging.Open(source, imaging.Background(color.White))
+	if err != nil {
+		return err
+	}
+	return imaging.Save(img, target, imaging.JPEGQuality(90))
 }
 
 // panoramaPhotos lists the photos of inputs, folders by file name. Unlike other

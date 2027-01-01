@@ -195,6 +195,9 @@ Join overlapping photos into a panorama.
 ```bash
 $ capybara panorama a.heic b.heic c.heic -o panorama.jpg
 
+# look at a small version first, saved as panorama-preview.jpg
+$ capybara panorama a.heic b.heic c.heic -o panorama.jpg --preview
+
 # all photos in a folder, at most 8000 pixels wide
 $ capybara panorama -i input -o panorama.avif --width 8000
 ```
@@ -202,6 +205,9 @@ $ capybara panorama -i input -o panorama.avif --width 8000
 Stand still, turn the camera, and let neighbors share about a third of the picture. Things close to you may not line up,
 as the camera then sees them from different places, and moving people may show up twice. Photos are ordered by shooting
 time, so take them one after the other. If one does not fit, capybara names it rather than leaving it out.
+
+`--preview` takes about a quarter of the time. It aligns the photos in the same way, so it shows whether they fit and
+what is cut off. It ignores the size and quality options, and replaces the last preview.
 
 The result is cut to a rectangle. `--no-crop` keeps everything, with an uneven border that is transparent, or white in
 JPEG. It is in sRGB, with the shooting information of the first photo.

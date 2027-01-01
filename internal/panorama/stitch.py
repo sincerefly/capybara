@@ -1,13 +1,10 @@
-# /// script
-# requires-python = ">=3.11,<3.14"  # that numpy has ready builds for
-# dependencies = ["numpy==2.2.6", "opencv-python-headless==5.1.0.95"]
-# ///
 """Joins overlapping photos, taken from one spot, into a panorama.
 
 Usage: stitch.py REQUEST.json, which holds
   photos  paths of upright photos in the same color space
   focals  their focal lengths in mm for 35 mm film, or 0 if unknown
   crop    whether to cut the result to a rectangle without empty corners
+  preview whether to join reduced photos, aligned just like the full ones
   output  path of the PNG to write, transparent where no photo reaches
 Prints {"missing": [...]} with the numbers of photos that do not fit to the
 others, in which case nothing is written.
@@ -32,11 +29,15 @@ TOLERANCE = 0.006  # of a match, which is never exact as hand-held cameras also 
 MIN_MATCHES = 8
 
 
-def features(photo):
-    """Returns positions relative to the center, and descriptors."""
+def reduce(photo):
+    """Returns the photo with at most about 3 megapixels."""
     height, width = photo.shape[:2]
     scale = min(1, math.sqrt(3e6 / (height * width)))
-    small = cv2.resize(photo, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    return cv2.resize(photo, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+
+
+def features(small):
+    """Returns positions relative to the center, and descriptors."""
     points, descriptors = cv2.SIFT_create(12000, contrastThreshold=0.01).detectAndCompute(
         cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), None
     )
@@ -170,7 +171,7 @@ def refine(rotations, focals, found, known):
 
 
 def align(photos, focals):
-    """Returns the rotation and focal length of each photo; the rotation is None if it does not fit."""
+    """Returns the rotation and focal length of each reduced photo; the rotation is None if it does not fit."""
     count = len(photos)
     described = [features(p) for p in photos]
     pairs = {p: matches(described[p[0]], described[p[1]]) for p in itertools.combinations(range(count), 2)}
@@ -271,7 +272,10 @@ def main():
     with open(sys.argv[1], encoding="utf-8") as file:
         request = json.load(file)
     photos = [cv2.imread(p, cv2.IMREAD_COLOR) for p in request["photos"]]
-    rotations, focals = align(photos, request["focals"])
+    reduced = [reduce(p) for p in photos]
+    rotations, focals = align(reduced, request["focals"])
+    if request["preview"]:
+        photos = reduced
     missing = [i for i, r in enumerate(rotations) if r is None]
     if not missing:
         panorama, mask = compose(photos, straighten(rotations), focals)

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/kovidgoyal/imaging"
 	"github.com/kovidgoyal/imaging/prism/meta/autometa"
@@ -268,11 +269,21 @@ func render(ctx context.Context, source, dir string, size Size) (string, error) 
 	return rendered, tool.Run(exec.CommandContext(ctx, rsvgConvert.Name, append(args, source)...))
 }
 
+// heifHasLevels reports whether heif-convert can compress less, as it can since 1.16.
+var heifHasLevels = sync.OnceValue(func() bool {
+	help, _ := exec.Command(heifConvert.Name, "--help").CombinedOutput() // some versions exit with an error
+	return bytes.Contains(help, []byte("--png-compression-level"))
+})
+
 // decodeHEIF saves the first image of a HEIC or AVIF file to dir as an upright
 // PNG with its color profile.
 func decodeHEIF(ctx context.Context, source, dir string) (string, error) {
-	err := tool.Run(exec.CommandContext(ctx, heifConvert.Name, source, filepath.Join(dir, "decoded.png")))
-	if err != nil {
+	args := []string{source, filepath.Join(dir, "decoded.png")}
+	if heifHasLevels() {
+		// The file is temporary, and compressing it well takes longer than all the rest.
+		args = append([]string{"--png-compression-level", "1"}, args...)
+	}
+	if err := tool.Run(exec.CommandContext(ctx, heifConvert.Name, args...)); err != nil {
 		return "", err
 	}
 	images, err := filepath.Glob(filepath.Join(dir, "decoded*.png")) // decoded-1.png and so on if there are several
