@@ -17,20 +17,22 @@ const maxWorkers = 10
 
 func newStyleCommand(s style.Style, sequential *bool) *cobra.Command {
 	var opts pipeline.Options
+	var input string
 	spec := s.Spec()
 
 	cmd := &cobra.Command{
-		Use:   spec.Name,
+		Use:   spec.Name + " [photo or folder]...",
 		Short: spec.Summary,
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
+			opts.Inputs = inputs(args, input)
 			opts.Workers = workers(*sequential)
 			return runLogged(cmd, func() error { return pipeline.Run(cmd.Context(), opts, s) })
 		},
 	}
-	bindInput(cmd, &opts.Input)
-	cmd.Flags().StringVarP(&opts.Output, "output", "o", "output", "specify output folder")
+	bindInput(cmd, &input)
+	cmd.Flags().StringVarP(&opts.Output, "output", "o", "output", "specify output folder, outside the input folder")
 	bindKeepGPS(cmd, &opts.KeepGPS)
+	bindOverwrite(cmd, &opts.Overwrite)
 	s.BindFlags(cmd.Flags())
 	return cmd
 }
@@ -45,6 +47,10 @@ func inputs(args []string, input string) []string {
 		return args
 	}
 	return []string{input}
+}
+
+func bindOverwrite(cmd *cobra.Command, target *bool) {
+	cmd.Flags().BoolVar(target, "overwrite", false, "save again what exists in the output folder, skipped by default")
 }
 
 func bindKeepGPS(cmd *cobra.Command, target *bool) {

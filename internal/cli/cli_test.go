@@ -44,21 +44,21 @@ func outputWidth(t *testing.T) int {
 func TestOptionPrecedence(t *testing.T) {
 	workspace(t)
 
-	_, err := run(t, "style", "simple")
+	_, err := run(t, "style", "simple", "--overwrite")
 	require.NoError(t, err)
 	assert.Equal(t, 204, outputWidth(t), "default")
 
 	require.NoError(t, os.WriteFile("config.toml", []byte("width = 5\n"), 0o600))
-	_, err = run(t, "style", "simple")
+	_, err = run(t, "style", "simple", "--overwrite")
 	require.NoError(t, err)
 	assert.Equal(t, 14, outputWidth(t), "config file over default")
 
 	t.Setenv("BORDER_WIDTH", "6")
-	_, err = run(t, "style", "simple")
+	_, err = run(t, "style", "simple", "--overwrite")
 	require.NoError(t, err)
 	assert.Equal(t, 16, outputWidth(t), "environment over config file")
 
-	_, err = run(t, "style", "simple", "-w", "7")
+	_, err = run(t, "style", "simple", "--overwrite", "-w", "7")
 	require.NoError(t, err)
 	assert.Equal(t, 18, outputWidth(t), "flag over environment")
 }
@@ -89,22 +89,22 @@ func TestOnlyConfigTOMLIsRead(t *testing.T) {
 	for _, name := range []string{"config.json", "config.yml", "config", "home/config.json"} { // of other programs
 		require.NoError(t, os.WriteFile(name, []byte(`{"width": 9}`), 0o600))
 	}
-	_, err := run(t, "style", "simple")
+	_, err := run(t, "style", "simple", "--overwrite")
 	require.NoError(t, err)
 	assert.Equal(t, 204, outputWidth(t), "default")
 
 	require.NoError(t, os.WriteFile("home/config.toml", []byte("width = 5"), 0o600))
-	_, err = run(t, "style", "simple")
+	_, err = run(t, "style", "simple", "--overwrite")
 	require.NoError(t, err)
 	assert.Equal(t, 14, outputWidth(t), "home directory")
 
 	require.NoError(t, os.WriteFile("config.toml", []byte("width = 6"), 0o600))
-	_, err = run(t, "style", "simple")
+	_, err = run(t, "style", "simple", "--overwrite")
 	require.NoError(t, err)
 	assert.Equal(t, 16, outputWidth(t), "working directory over home directory")
 
 	require.NoError(t, os.WriteFile("config.toml", []byte("{}"), 0o600))
-	_, err = run(t, "style", "simple")
+	_, err = run(t, "style", "simple", "--overwrite")
 	assert.ErrorContains(t, err, "read config.toml: ")
 }
 
@@ -152,6 +152,21 @@ func TestCompressOptions(t *testing.T) {
 	assert.ErrorContains(t, err, "quality")
 }
 
+func TestCompressAndStyleTakePhotos(t *testing.T) {
+	workspace(t)
+	require.NoError(t, os.Mkdir("more", 0o755))
+	for _, name := range []string{"b.png", "more/c.png"} {
+		require.NoError(t, imaging.Save(image.NewRGBA(image.Rect(0, 0, 4, 4)), name))
+	}
+	for _, args := range [][]string{{"compress"}, {"style", "simple"}} {
+		_, err := run(t, append(args, "b.png", "more", "-o", args[0])...)
+		require.NoError(t, err)
+		assert.FileExists(t, args[0]+"/b.png")
+		assert.FileExists(t, args[0]+"/c.png")
+		assert.NoFileExists(t, args[0]+"/a.png", "photos given replace the default folder")
+	}
+}
+
 func TestRotateOptions(t *testing.T) {
 	workspace(t)
 	require.NoError(t, imaging.Save(image.NewRGBA(image.Rect(0, 0, 4, 2)), "b.png"))
@@ -184,7 +199,7 @@ func TestFlipOptions(t *testing.T) {
 		assert.ErrorContains(t, err, "either --horizontal or --vertical", args)
 	}
 	for flag, corner := range map[string]image.Point{"--horizontal": {3, 0}, "--vertical": {0, 1}} {
-		_, err := run(t, "flip", flag)
+		_, err := run(t, "flip", flag, "--overwrite")
 		require.NoError(t, err)
 		got, err := imaging.Open("output/a.png")
 		require.NoError(t, err)
@@ -208,7 +223,7 @@ func TestResizeOptions(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 2, outputWidth(t))
 	t.Setenv("BORDER_RESIZE_SCALE", "0.75")
-	_, err = run(t, "resize", "input/a.png")
+	_, err = run(t, "resize", "input/a.png", "--overwrite")
 	require.NoError(t, err)
 	assert.Equal(t, 3, outputWidth(t))
 }
@@ -248,6 +263,6 @@ func TestKeepGPS(t *testing.T) {
 			return string(out)
 		}
 		assert.Empty(t, location(), test.output)
-		assert.Contains(t, location("--keep-gps"), "GPS Latitude", test.output)
+		assert.Contains(t, location("--keep-gps", "--overwrite"), "GPS Latitude", test.output)
 	}
 }

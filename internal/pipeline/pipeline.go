@@ -31,10 +31,12 @@ var (
 )
 
 type Options struct {
-	Input   string // folder or photo
-	Output  string // folder
-	KeepGPS bool   // copy the location along with the other shooting information
-	Workers int
+	Inputs  []string // folders or photos
+	Output  string   // folder
+	KeepGPS bool     // copy the location along with the other shooting information
+	// Overwrite replaces results that exist. Otherwise their photos are skipped.
+	Overwrite bool
+	Workers   int
 }
 
 type job struct {
@@ -42,19 +44,18 @@ type job struct {
 	exif exif.Result
 }
 
-// Run renders every photo below opts.Input into the same relative path below
+// Run renders every photo of opts.Inputs into the same relative path below
 // opts.Output. A photo that fails does not stop the others; all failures are
 // joined into the returned error.
 func Run(ctx context.Context, opts Options, s style.Style) error {
 	if err := exif.Check(); err != nil {
 		return err
 	}
-	photos, err := list(opts.Input, opts.Output, extensions...)
+	photos, err := collect(opts.Inputs, opts.Output, extensions...)
 	if err != nil {
 		return err
 	}
-	if len(photos) == 0 {
-		slog.Warn("no photos found", "input", opts.Input)
+	if photos = pending(photos, opts.Overwrite); len(photos) == 0 {
 		return nil
 	}
 	jobs := make([]job, len(photos))
@@ -182,15 +183,17 @@ func render(path string, s style.Style, info exif.Result) (image.Image, error) {
 
 // save writes img to target, with the shooting information of the photo source.
 func save(img image.Image, source, target string, opts exif.CopyOptions) error {
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return err
+	var copyErr error
+	_, _, _, err := saveTo(source, target, func(target string) (string, error) {
+		if err := imaging.Save(img, target); err != nil {
+			return "", fmt.Errorf("save image: %w", err)
+		}
+		opts.Size = img.Bounds().Size()
+		copyErr = exif.Copy(source, target, opts)
+		return target, nil
+	})
+	if err == nil && copyErr != nil {
+		return fmt.Errorf("saved %s without shooting information: %w", target, copyErr)
 	}
-	if err := imaging.Save(img, target); err != nil {
-		return fmt.Errorf("save image: %w", err)
-	}
-	opts.Size = img.Bounds().Size()
-	if err := exif.Copy(source, target, opts); err != nil {
-		return fmt.Errorf("saved %s without shooting information: %w", target, err)
-	}
-	return nil
+	return err
 }

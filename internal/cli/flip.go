@@ -37,5 +37,6 @@ func newFlipCommand(sequential *bool) *cobra.Command {
 	cmd.Flags().BoolVar(&horizontal, "horizontal", false, "swap left and right")
 	cmd.Flags().BoolVar(&vertical, "vertical", false, "swap top and bottom")
 	bindKeepGPS(cmd, &opts.KeepGPS)
+	bindOverwrite(cmd, &opts.Overwrite)
 	return cmd
 }

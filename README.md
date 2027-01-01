@@ -77,11 +77,14 @@ $ capybara style simple --color "rgb(238, 130, 238)"
 $ capybara style simple --color "rgba(238, 130, 238, 255)"
 ```
 
-a single photo instead of a folder, also for `preset`, `compress`, `convert`, `resize`, `rotate` and `flip`
+some photos instead of a folder, also for `compress`, `convert`, `resize`, `rotate` and `flip`
 
 ```bash
-$ capybara style simple -i photo.jpg -o output
+$ capybara style simple a.jpg b.jpg -o output
 ```
+
+Results that exist in the output folder are skipped, so running a command again only handles new photos.
+To save them again, for example with other options, add `--overwrite`. The output must be outside the input folder.
 
 ### Style Example
 
@@ -182,7 +185,8 @@ Photos are stacked by file name, `IMG_2` before `IMG_10`. If the camera counter 
 
 The result gets the shooting information of the first photo, except its exposure time.
 
-All photos must have the same size, and the output must be outside the input folder.
+All photos must have the same size, and the output must be outside the input folder. An existing output
+file is only replaced with `--overwrite`.
 
 ### Compress
 
@@ -191,6 +195,9 @@ Make JPEG and PNG photos smaller, in the same format.
 ```bash
 # looks almost the same, often less than half the size
 $ capybara compress -i input -o output
+
+# some photos
+$ capybara compress a.png b.jpg --quality 90
 
 # keeps every pixel, saves up to about 20%
 $ capybara compress -i input -o output --lossless

@@ -33,5 +33,6 @@ func newRotateCommand(sequential *bool) *cobra.Command {
 	cmd.Flags().IntVar(&opts.Angle, "by", 0, "angle to turn clockwise: 90, 180 or 270, or -90 for counterclockwise")
 	cmd.Flags().BoolVar(&auto, "auto", false, "only make photos upright that are marked as turned")
 	bindKeepGPS(cmd, &opts.KeepGPS)
+	bindOverwrite(cmd, &opts.Overwrite)
 	return cmd
 }

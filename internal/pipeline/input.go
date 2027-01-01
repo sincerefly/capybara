@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -59,6 +60,35 @@ func collect(inputs []string, output string, extensions ...string) ([]photo, err
 		all = append(all, photos...)
 	}
 	return all, checkTargets(all)
+}
+
+// pending returns the photos still to be saved: all if overwrite is set, or else
+// those whose target, with any of the extensions if given, does not exist. It
+// logs how many it leaves out.
+func pending(photos []photo, overwrite bool, extensions ...string) []photo {
+	if overwrite {
+		return photos
+	}
+	if len(extensions) == 0 {
+		extensions = []string{""}
+	}
+	var left []photo
+	for _, p := range photos {
+		if slices.ContainsFunc(extensions, func(extension string) bool { return exists(p.target + extension) }) {
+			slog.Debug("skipped, as its result exists", "path", p.source)
+			continue
+		}
+		left = append(left, p)
+	}
+	if skipped := len(photos) - len(left); skipped > 0 {
+		slog.Warn("skipped photos whose results exist", "photos", skipped, "hint", "--overwrite saves them again")
+	}
+	return left
+}
+
+func exists(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil
 }
 
 // checkTargets fails if two photos would be saved to the same file.

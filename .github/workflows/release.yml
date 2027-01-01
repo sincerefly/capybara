@@ -13,6 +13,9 @@ on:
       version:
         required: true
         type: string
+    secrets:
+      HOMEBREW_TAP_KEY:
+        required: true
 concurrency:
   group: capybara-release
   cancel-in-progress: false
@@ -47,3 +50,31 @@ jobs:
         run: bash .github/scripts/release.sh tag
       - name: Publish GitHub Release
         run: gh release create "$RELEASE_VERSION" dist/*.tar.gz dist/SHA256SUMS --verify-tag --generate-notes
+
+  # A job of its own, as it can be run again after a failure, unlike the release.
+  homebrew:
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: sincerefly/homebrew-tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_KEY }} # deploy key that can only write to the tap
+          path: tap
+      - name: Update the formula
+        env:
+          RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          bash .github/scripts/formula.sh "$RELEASE_VERSION" > tap/Formula/capybara.rb
+          cd tap
+          if git diff --quiet; then
+            echo "The formula is up to date."
+            exit 0
+          fi
+          git config user.name sincerefly
+          git config user.email kissbug8720@gmail.com
+          git commit -am "capybara ${RELEASE_VERSION#v}"
+          git push

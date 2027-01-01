@@ -27,9 +27,9 @@ with `.github/scripts/install-tools.sh`.
 1. Set `VERSION` to an unused `vMAJOR.MINOR.PATCH`, and merge it to `main`.
 2. CI runs; when it passes, it creates the tag and publishes the GitHub Release with binaries and `SHA256SUMS`.
 3. Watch it: `gh run watch`, then `gh release view "$(cat VERSION)"`.
-4. Update Homebrew: in `sincerefly/homebrew-tap`, write the output of
-   `.github/scripts/formula.sh "$(cat VERSION)"` to `Formula/capybara.rb` and push.
-   Tools the user installs are dependencies there; add new ones to the script.
+4. The same workflow then updates `sincerefly/homebrew-tap` with `.github/scripts/formula.sh`, using the deploy key in
+   the secret `HOMEBREW_TAP_KEY`. If only that job fails, run it again: `gh run rerun --failed <run id>`.
+   Tools the user installs are dependencies of the formula; add new ones to the script.
 
 Pushes that leave `VERSION` unchanged never release. Pushing a `v*` tag on a
 `main` commit, or `gh workflow run release.yml --ref main -f version=v0.1.1`,
