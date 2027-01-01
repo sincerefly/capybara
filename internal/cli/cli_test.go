@@ -80,7 +80,32 @@ func TestInvalidInvocations(t *testing.T) {
 
 	require.NoError(t, os.WriteFile("config.toml", []byte("width = = 5"), 0o600))
 	_, err = run(t, "style", "simple", "--color", "red")
-	assert.ErrorContains(t, err, "read config")
+	assert.ErrorContains(t, err, "read config.toml: ")
+}
+
+func TestOnlyConfigTOMLIsRead(t *testing.T) {
+	workspace(t)
+	require.NoError(t, os.Mkdir("home", 0o755))
+	for _, name := range []string{"config.json", "config.yml", "config", "home/config.json"} { // of other programs
+		require.NoError(t, os.WriteFile(name, []byte(`{"width": 9}`), 0o600))
+	}
+	_, err := run(t, "style", "simple")
+	require.NoError(t, err)
+	assert.Equal(t, 204, outputWidth(t), "default")
+
+	require.NoError(t, os.WriteFile("home/config.toml", []byte("width = 5"), 0o600))
+	_, err = run(t, "style", "simple")
+	require.NoError(t, err)
+	assert.Equal(t, 14, outputWidth(t), "home directory")
+
+	require.NoError(t, os.WriteFile("config.toml", []byte("width = 6"), 0o600))
+	_, err = run(t, "style", "simple")
+	require.NoError(t, err)
+	assert.Equal(t, 16, outputWidth(t), "working directory over home directory")
+
+	require.NoError(t, os.WriteFile("config.toml", []byte("{}"), 0o600))
+	_, err = run(t, "style", "simple")
+	assert.ErrorContains(t, err, "read config.toml: ")
 }
 
 func TestStarTrailOptions(t *testing.T) {
