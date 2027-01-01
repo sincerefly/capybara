@@ -12,7 +12,7 @@ import (
 
 // CopyOptions adapts copied metadata to the photo receiving it.
 type CopyOptions struct {
-	Size    image.Point // of the target photo
+	Size    image.Point // of the target photo, or zero to leave it out
 	KeepGPS bool
 	// Stacked drops the exposure time, as the target combines several photos.
 	Stacked bool
@@ -28,10 +28,12 @@ func Copy(source, target string, opts CopyOptions) error {
 	if opts.Stacked {
 		args = append(args, "--ExposureTime", "--ShutterSpeedValue")
 	}
-	args = append(args,
-		"-Orientation#=1", "-ColorSpace#=1",
-		"-ExifImageWidth="+strconv.Itoa(opts.Size.X), "-ExifImageHeight="+strconv.Itoa(opts.Size.Y),
-	)
+	args = append(args, "-Orientation#=1", "-ColorSpace#=1")
+	if opts.Size == (image.Point{}) {
+		args = append(args, "--ExifImageWidth", "--ExifImageHeight")
+	} else {
+		args = append(args, "-ExifImageWidth="+strconv.Itoa(opts.Size.X), "-ExifImageHeight="+strconv.Itoa(opts.Size.Y))
+	}
 	return edit(source, target, args)
 }
 

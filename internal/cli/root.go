@@ -79,7 +79,10 @@ func newRootCommand(enableDebug func()) *cobra.Command {
 	resize := newResizeCommand(&sequential)
 	resize.PreRunE = prepare("resize")
 
-	root.AddCommand(styles, trail, compress, convert, resize, rotate, &cobra.Command{
+	preset := newPresetCommand(&sequential)
+	preset.PreRunE = prepare(presetTable)
+
+	root.AddCommand(styles, preset, trail, compress, convert, resize, rotate, &cobra.Command{
 		Use:   "version",
 		Short: "Print the version number",
 		Args:  cobra.NoArgs,

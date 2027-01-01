@@ -25,11 +25,8 @@ func list(input, output string, extensions ...string) ([]photo, error) {
 		if !hasExtension(input, extensions) {
 			return nil, fmt.Errorf("input %q must be a folder or a file ending in %s", input, strings.Join(extensions, ", "))
 		}
-		// The original, or another one, could be overwritten.
-		if folder, err := os.Stat(filepath.Dir(input)); err != nil {
+		if err := checkOutside(output, input); err != nil {
 			return nil, err
-		} else if out, err := os.Stat(output); err == nil && os.SameFile(folder, out) {
-			return nil, fmt.Errorf("output %q must be another folder than that of %q", output, input)
 		}
 		return []photo{{input, filepath.Join(output, filepath.Base(input))}}, nil
 	}
@@ -77,11 +74,20 @@ func checkTargets(photos []photo) error {
 	return nil
 }
 
-// checkOutside rejects an output folder in the input folder: originals would
-// be overwritten, or results processed again.
+// checkOutside rejects an output folder in the input folder, or the one of the
+// input photo: originals would be overwritten, or results processed again.
 func checkOutside(output, input string) error {
-	if info, err := os.Stat(input); err != nil || !info.IsDir() {
+	if info, err := os.Stat(input); err != nil {
 		return err
+	} else if !info.IsDir() {
+		folder, err := os.Stat(filepath.Dir(input))
+		if err != nil {
+			return err
+		}
+		if out, err := os.Stat(output); err == nil && os.SameFile(folder, out) {
+			return fmt.Errorf("output %q must be another folder than that of %q", output, input)
+		}
+		return nil
 	}
 	if inside, err := isInside(filepath.Join(output, "photo"), input); err != nil {
 		return err

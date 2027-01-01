@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/png"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -68,7 +69,7 @@ func ChooseConversion(source string, to Format) Method {
 			return err
 		}
 		defer func() { _ = os.RemoveAll(dir) }()
-		source, size, err := decode(ctx, source, dir, opts.Size)
+		source, size, err := load(ctx, source, dir, opts)
 		if err != nil {
 			return err
 		}
@@ -76,7 +77,7 @@ func ChooseConversion(source string, to Format) Method {
 		if err != nil {
 			return err
 		}
-		if from == to && !resized {
+		if from == to && !resized && opts.Render == nil {
 			return ErrUnchanged
 		}
 		return encode(ctx, prepared, target, opts)
@@ -125,12 +126,12 @@ func (a Auto) Run(ctx context.Context, target string, opts Options) (string, err
 		return "", err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	source, size, err := decode(ctx, source, dir, opts.Size)
+	source, size, err := load(ctx, source, dir, opts)
 	if err != nil {
 		return "", err
 	}
 	formats := a.formats
-	if len(formats) > 1 {
+	if len(formats) > 1 || opts.Render != nil { // borders can be transparent
 		if transparent, err := isTransparent(source); err != nil {
 			return "", err
 		} else if transparent {
@@ -140,7 +141,7 @@ func (a Auto) Run(ctx context.Context, target string, opts Options) (string, err
 
 	var best []byte
 	var chosen Format
-	changed := a.from != JPEG && a.from != PNG
+	changed := a.from != JPEG && a.from != PNG || opts.Render != nil
 	for _, to := range formats {
 		prepared, resized, err := prepare(ctx, source, dir, to, size)
 		if err != nil {
@@ -185,6 +186,28 @@ func decoders(from Format) []tool.Tool {
 		return []tool.Tool{rsvgConvert}
 	}
 	return nil
+}
+
+// load returns the JPEG or PNG to save: source, or a file in dir. It also
+// returns the size still to be given to it.
+func load(ctx context.Context, source, dir string, opts Options) (string, Size, error) {
+	decoded, size, err := decode(ctx, source, dir, opts.Size)
+	if err != nil || opts.Render == nil {
+		return decoded, size, err
+	}
+	if size != opts.Size { // an SVG, to which Render may add a border
+		size = Size{Width: opts.Size.Width, Height: opts.Size.Height}
+	}
+	img, err := opts.Render(decoded)
+	if err != nil {
+		return "", Size{}, err
+	}
+	old := img.Bounds().Size()
+	if width, height := size.Of(old.X, old.Y); width != old.X || height != old.Y {
+		img = imaging.Resize(img, width, height, imaging.Lanczos)
+	}
+	rendered := filepath.Join(dir, "styled.png")
+	return rendered, Size{}, imaging.Save(img, rendered, imaging.PNGCompressionLevel(png.BestSpeed))
 }
 
 // decode returns source if it is a JPEG or PNG, or else saves it to dir as a

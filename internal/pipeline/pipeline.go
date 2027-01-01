@@ -157,18 +157,27 @@ func hasExtension(path string, extensions []string) bool {
 }
 
 func process(j job, s style.Style, keepGPS bool) error {
-	if j.exif.Err != nil {
-		return fmt.Errorf("read exif: %w", j.exif.Err)
-	}
-	img, err := open(j.source)
+	out, err := render(j.source, s, j.exif)
 	if err != nil {
-		return fmt.Errorf("open image: %w", err)
-	}
-	out, err := s.Render(style.Photo{Image: img, Exif: j.exif.Info})
-	if err != nil {
-		return fmt.Errorf("render: %w", err)
+		return err
 	}
 	return save(out, j.source, j.target, exif.CopyOptions{KeepGPS: keepGPS})
+}
+
+// render applies s to the photo at path, whose metadata is info.
+func render(path string, s style.Style, info exif.Result) (image.Image, error) {
+	if info.Err != nil {
+		return nil, fmt.Errorf("read exif: %w", info.Err)
+	}
+	img, err := open(path)
+	if err != nil {
+		return nil, fmt.Errorf("open image: %w", err)
+	}
+	out, err := s.Render(style.Photo{Image: img, Exif: info.Info})
+	if err != nil {
+		return nil, fmt.Errorf("render: %w", err)
+	}
+	return out, nil
 }
 
 // save writes img to target, with the shooting information of the photo source.
