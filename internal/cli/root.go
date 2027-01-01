@@ -76,13 +76,16 @@ func newRootCommand(enableDebug func()) *cobra.Command {
 	rotate := newRotateCommand(&sequential)
 	rotate.PreRunE = prepare("rotate")
 
+	flip := newFlipCommand(&sequential)
+	flip.PreRunE = prepare("flip")
+
 	resize := newResizeCommand(&sequential)
 	resize.PreRunE = prepare("resize")
 
 	preset := newPresetCommand(&sequential)
 	preset.PreRunE = prepare(presetTable)
 
-	root.AddCommand(styles, preset, trail, compress, convert, resize, rotate, &cobra.Command{
+	root.AddCommand(styles, preset, trail, compress, convert, resize, rotate, flip, &cobra.Command{
 		Use:   "version",
 		Short: "Print the version number",
 		Args:  cobra.NoArgs,

@@ -1,4 +1,4 @@
-// Package rotate turns JPEG and PNG photos without loss.
+// Package rotate turns and flips JPEG and PNG photos without loss.
 package rotate
 
 import (
@@ -44,6 +44,15 @@ func (o Orientation) Turned(angle int) Orientation {
 		o = quarter[o]
 	}
 	return o
+}
+
+// Mirrored returns the orientation that also flips the upright photo from left
+// to right.
+func (o Orientation) Mirrored() Orientation {
+	return map[Orientation]Orientation{
+		Upright: FlipHorizontal, FlipHorizontal: Upright, Rotate180: FlipVertical, FlipVertical: Rotate180,
+		Transpose: Rotate90, Rotate90: Transpose, Transverse: Rotate270, Rotate270: Transverse,
+	}[o]
 }
 
 // SwapsSides reports whether width becomes height.

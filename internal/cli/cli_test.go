@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"image"
+	"image/color"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -147,6 +148,25 @@ func TestRotateOptions(t *testing.T) {
 	assert.FileExists(t, "output/a.png")
 }
 
+func TestFlipOptions(t *testing.T) {
+	workspace(t)
+	red, blue := color.NRGBA{200, 0, 0, 255}, color.NRGBA{0, 0, 200, 255}
+	img := imaging.New(4, 2, blue)
+	img.Set(0, 0, red)
+	require.NoError(t, imaging.Save(img, "input/a.png"))
+	for _, args := range [][]string{{"flip"}, {"flip", "--horizontal", "--vertical"}} {
+		_, err := run(t, args...)
+		assert.ErrorContains(t, err, "either --horizontal or --vertical", args)
+	}
+	for flag, corner := range map[string]image.Point{"--horizontal": {3, 0}, "--vertical": {0, 1}} {
+		_, err := run(t, "flip", flag)
+		require.NoError(t, err)
+		got, err := imaging.Open("output/a.png")
+		require.NoError(t, err)
+		assert.Equal(t, red, color.NRGBAModel.Convert(got.At(corner.X, corner.Y)), flag)
+	}
+}
+
 func TestResizeOptions(t *testing.T) {
 	workspace(t)
 	for _, args := range [][]string{
@@ -193,6 +213,7 @@ func TestKeepGPS(t *testing.T) {
 		{"converted/a.webp", []string{"convert", "-o", "converted", "--to", "webp"}},
 		{"resized/a.png", []string{"resize", "-o", "resized", "--scale", "50%"}},
 		{"turned/a.png", []string{"rotate", "-o", "turned", "--by", "90"}},
+		{"flipped/a.png", []string{"flip", "-o", "flipped", "--vertical"}},
 	} {
 		location := func(args ...string) string {
 			_, err := run(t, append(test.args, args...)...)

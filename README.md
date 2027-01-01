@@ -13,7 +13,7 @@
 [![codecov](https://codecov.io/gh/sincerefly/capybara/graph/badge.svg?token=D8RGT9H0TU)](https://codecov.io/gh/sincerefly/capybara)
 <img src="https://img.shields.io/github/repo-size/sincerefly/capybara?style=flat-square&color=328657" alt="Repo Size">
 
-A command-line tool for photos: add borders and watermarks, compress, convert, resize, rotate, and stack star trails.
+A command-line tool for photos: add borders and watermarks, compress, convert, resize, rotate, flip, and stack star trails.
 
 **Note: The project is in its early development stage, so parameters and commands may be subject to change.**
 
@@ -77,7 +77,7 @@ $ capybara style simple --color "rgb(238, 130, 238)"
 $ capybara style simple --color "rgba(238, 130, 238, 255)"
 ```
 
-a single photo instead of a folder, also for `preset`, `compress`, `convert`, `resize` and `rotate`
+a single photo instead of a folder, also for `preset`, `compress`, `convert`, `resize`, `rotate` and `flip`
 
 ```bash
 $ capybara style simple -i photo.jpg -o output
@@ -286,6 +286,21 @@ The pixels are turned, so every program shows the result upright. Some JPEGs hav
 loss. They are only marked as turned, which most viewers follow, and the log says so. JPEGs need jpegtran:
 `brew install jpeg-turbo`. Convert HEIC, WebP and AVIF photos first.
 
+### Flip
+
+Mirror JPEG and PNG photos without loss, for example selfies saved the wrong way round.
+
+```bash
+# left and right, all photos in the input folder
+$ capybara flip --horizontal
+
+# top and bottom, some photos
+$ capybara flip a.jpg b.jpg --vertical -o output
+```
+
+Directions are those you see, even for photos marked as turned. As with `rotate`, JPEGs need jpegtran, and some are only
+marked as flipped because of their size. Fewer programs follow that mark than the one for turned photos.
+
 ### Help
 
 Different styles support different parameters. Please refer to the documentation for details
@@ -327,7 +342,7 @@ color = "AliceBlue"
 decay = 0.993
 ```
 
-`startrail`, `compress`, `convert`, `resize` and `rotate` read their options from their own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
+`startrail`, `compress`, `convert`, `resize`, `rotate` and `flip` read their options from their own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
 `preset` reads [presets](#presets) from the file only.
 
 ### Development
