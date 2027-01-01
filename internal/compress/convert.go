@@ -210,6 +210,17 @@ func load(ctx context.Context, source, dir string, opts Options) (string, Size, 
 	return rendered, Size{}, imaging.Save(img, rendered, imaging.PNGCompressionLevel(png.BestSpeed))
 }
 
+// Decode returns source if it is a JPEG or PNG, or else saves it to dir as a PNG.
+func Decode(ctx context.Context, source, dir string) (string, error) {
+	// Absolute paths cannot be mistaken for options.
+	source, err := filepath.Abs(source)
+	if err != nil {
+		return "", err
+	}
+	decoded, _, err := decode(ctx, source, dir, Size{})
+	return decoded, err
+}
+
 // decode returns source if it is a JPEG or PNG, or else saves it to dir as a
 // PNG. It also returns the size still to be given to the photo.
 func decode(ctx context.Context, source, dir string, size Size) (string, Size, error) {

@@ -21,7 +21,7 @@ linux_amd64=$(archive linux-amd64)
 
 cat <<FORMULA
 class Capybara < Formula
-  desc "Add borders to photos, and compress, convert, resize, rotate and flip them"
+  desc "Add borders to photos, and compress, convert, stitch, resize and turn them"
   homepage "https://github.com/sincerefly/capybara"
   license "MIT"
 
@@ -31,6 +31,7 @@ class Capybara < Formula
   depends_on "libheif"
   depends_on "librsvg"
   depends_on "oxipng"
+  depends_on "uv"
   depends_on "webp"
 
   on_macos do

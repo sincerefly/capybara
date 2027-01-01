@@ -23,3 +23,6 @@ install_binary slimdeer \
 install_binary oxipng \
   https://github.com/oxipng/oxipng/releases/download/v10.2.1/oxipng-10.2.1-x86_64-unknown-linux-musl.tar.gz \
   1813750ef592c5350ca79c88f98b2c0876d05c826dc7156245256d4255c1ad17
+install_binary uv \
+  https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-unknown-linux-gnu.tar.gz \
+  5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9
