@@ -3,8 +3,10 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -16,21 +18,26 @@ import (
 // config.toml in the working directory, the home directory or /etc/border.
 func readConfig() (*viper.Viper, error) {
 	v := viper.New()
-	v.SetConfigName("config")
-	v.SetConfigType("toml")
-	v.AddConfigPath(".")
-	if home, err := os.UserHomeDir(); err == nil {
-		v.AddConfigPath(home)
-	}
-	v.AddConfigPath("/etc/border/")
 	v.SetEnvPrefix("border")
 	v.SetEnvKeyReplacer(strings.NewReplacer("-", "_", ".", "_"))
 	v.AutomaticEnv()
 
-	if err := v.ReadInConfig(); err == nil {
-		slog.Debug("using config file", "path", v.ConfigFileUsed())
-	} else if _, missing := errors.AsType[viper.ConfigFileNotFoundError](err); !missing {
-		return nil, fmt.Errorf("read config: %w", err)
+	folders := []string{"."}
+	if home, err := os.UserHomeDir(); err == nil {
+		folders = append(folders, home)
+	}
+	// Viper would also pick up files such as config.json, which belong to other programs.
+	for _, folder := range append(folders, "/etc/border") {
+		path := filepath.Join(folder, "config.toml")
+		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		v.SetConfigFile(path)
+		if err := v.ReadInConfig(); err != nil {
+			return nil, fmt.Errorf("read %s: %w", path, err)
+		}
+		slog.Debug("using config file", "path", path)
+		break
 	}
 	return v, nil
 }
