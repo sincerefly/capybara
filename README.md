@@ -13,7 +13,7 @@
 [![codecov](https://codecov.io/gh/sincerefly/capybara/graph/badge.svg?token=D8RGT9H0TU)](https://codecov.io/gh/sincerefly/capybara)
 <img src="https://img.shields.io/github/repo-size/sincerefly/capybara?style=flat-square&color=328657" alt="Repo Size">
 
-A command-line tool for photos: add borders and watermarks, compress, convert, resize, rotate, flip, and stack star trails.
+A command-line tool for photos: add borders and watermarks, compress, convert, resize, rotate, flip, join panoramas, and stack star trails.
 
 **Note: The project is in its early development stage, so parameters and commands may be subject to change.**
 
@@ -188,6 +188,31 @@ The result gets the shooting information of the first photo, except its exposure
 All photos must have the same size, and the output must be outside the input folder. An existing output
 file is only replaced with `--overwrite`.
 
+### Panorama
+
+Join overlapping photos into a panorama.
+
+```bash
+$ capybara panorama a.heic b.heic c.heic -o panorama.jpg
+
+# all photos in a folder, at most 8000 pixels wide
+$ capybara panorama -i input -o panorama.avif --width 8000
+```
+
+Stand still, turn the camera, and let neighbors share about a third of the picture. Things close to you may not line up,
+as the camera then sees them from different places, and moving people may show up twice. Photos are ordered by shooting
+time, so take them one after the other. If one does not fit, capybara names it rather than leaving it out.
+
+The result is cut to a rectangle. `--no-crop` keeps everything, with an uneven border that is transparent, or white in
+JPEG. It is in sRGB, with the shooting information of the first photo.
+
+This uses [OpenCV](https://opencv.org/), which [uv](https://docs.astral.sh/uv/) downloads the first time, and the tools
+for `convert`:
+
+```bash
+$ brew install uv
+```
+
 ### Compress
 
 Make JPEG and PNG photos smaller, in the same format.
@@ -349,7 +374,7 @@ color = "AliceBlue"
 decay = 0.993
 ```
 
-`startrail`, `compress`, `convert`, `resize`, `rotate` and `flip` read their options from their own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
+`startrail`, `panorama`, `compress`, `convert`, `resize`, `rotate` and `flip` read their options from their own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
 `preset` reads [presets](#presets) from the file only.
 
 ### Development

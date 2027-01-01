@@ -67,6 +67,9 @@ func newRootCommand(enableDebug func()) *cobra.Command {
 	trail := newStarTrailCommand(&sequential)
 	trail.PreRunE = prepare("startrail")
 
+	panorama := newPanoramaCommand(&sequential)
+	panorama.PreRunE = prepare("panorama")
+
 	compress := newCompressCommand(&sequential)
 	compress.PreRunE = prepare("compress")
 
@@ -85,7 +88,7 @@ func newRootCommand(enableDebug func()) *cobra.Command {
 	preset := newPresetCommand(&sequential)
 	preset.PreRunE = prepare(presetTable)
 
-	root.AddCommand(styles, preset, trail, compress, convert, resize, rotate, flip, &cobra.Command{
+	root.AddCommand(styles, preset, trail, panorama, compress, convert, resize, rotate, flip, &cobra.Command{
 		Use:   "version",
 		Short: "Print the version number",
 		Args:  cobra.NoArgs,
