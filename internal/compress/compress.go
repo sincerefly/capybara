@@ -4,6 +4,7 @@ package compress
 import (
 	"context"
 	"errors"
+	"image"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,6 +31,9 @@ type Options struct {
 	Lossless bool    // keep every pixel
 	Quality  float64 // SSIMULACRA2 score to keep, 0 to 100, unless Lossless
 	Size     Size    // only for conversions
+	// Render, only for conversions, draws the picture to save, in sRGB, from a
+	// JPEG or PNG version of the photo. Size then applies to that picture.
+	Render func(path string) (image.Image, error)
 }
 
 // Method is a way to compress a photo.

@@ -77,7 +77,7 @@ $ capybara style simple --color "rgb(238, 130, 238)"
 $ capybara style simple --color "rgba(238, 130, 238, 255)"
 ```
 
-a single photo instead of a folder, also for `compress`, `convert`, `resize` and `rotate`
+a single photo instead of a folder, also for `preset`, `compress`, `convert`, `resize` and `rotate`
 
 ```bash
 $ capybara style simple -i photo.jpg -o output
@@ -118,6 +118,49 @@ $ capybara style durian
     <td><img src="docs/image/style-durian.webp" width=270></td>
   </tr>
 </table>
+
+### Presets
+
+Add a border, resize and convert in one step, with the options kept under a name.
+
+```bash
+# list all presets
+$ capybara preset
+
+# melon border, fits into 2048x2048 pixels, JPEG or PNG: output/share
+$ capybara preset share
+
+# also small AVIF copies in full size: output/archive
+$ capybara preset share archive -i input -o output
+
+# options given here win
+$ capybara preset share --style none --width 1600
+```
+
+Photos are compressed only once, so they look better than after `style`, `resize` and `convert` in turn, which each lose
+some quality. The border is added first, so `width` and `height` are those of the final photo.
+
+`share` and `archive` are built in. Add your own in `config.toml`, or replace them by using their name:
+
+```toml
+[preset.web]
+style = "simple"        # or leave it out for no border
+border-width = 60
+color = "AliceBlue"
+width = 2048
+height = 2048
+to = "auto"             # the default; or jpeg, png, webp, avif
+quality = 80            # the default
+
+[preset.web-small]
+extends = "web"         # start from another preset, one level only
+width = 1080
+height = 1080
+```
+
+Presets take the options of `convert` and of their style, whose `width` is called `border-width` here. They read the same
+formats as `convert`, including HEIC, and need the same tools. All styles but `simple` print shooting information, and
+`melon` fails for photos without a shooting time or from makers it has no logo for.
 
 ### Star Trails
 
@@ -285,6 +328,7 @@ decay = 0.993
 ```
 
 `startrail`, `compress`, `convert`, `resize` and `rotate` read their options from their own table, or from variables such as `BORDER_STARTRAIL_DECAY=0.993`.
+`preset` reads [presets](#presets) from the file only.
 
 ### Development
 

@@ -48,8 +48,10 @@ func inputs(args []string, input string) []string {
 }
 
 func bindKeepGPS(cmd *cobra.Command, target *bool) {
-	cmd.Flags().BoolVar(target, "keep-gps", false, "keep the location in the saved photo, removed by default")
+	cmd.Flags().BoolVar(target, "keep-gps", false, keepGPSUsage)
 }
+
+const keepGPSUsage = "keep the location in the saved photo, removed by default"
 
 func workers(sequential bool) int {
 	if sequential {

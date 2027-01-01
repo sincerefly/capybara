@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/sincerefly/capybara/internal/compress"
 	"github.com/sincerefly/capybara/internal/pipeline"
@@ -57,12 +58,18 @@ func newResizeCommand(sequential *bool) *cobra.Command {
 }
 
 func bindConversion(cmd *cobra.Command, opts *pipeline.ConvertOptions) {
-	cmd.Flags().Var((*scale)(&opts.Size.Scale), "scale", `new size relative to the old one, like "50%" or "0.5"`)
-	cmd.Flags().IntVar(&opts.Size.Width, "width", 0, "largest width in pixels")
-	cmd.Flags().IntVar(&opts.Size.Height, "height", 0, "largest height in pixels")
-	cmd.Flags().BoolVar(&opts.Size.Enlarge, "enlarge", false, "also enlarge photos smaller than --width and --height")
-	cmd.Flags().Float64VarP(&opts.Quality, "quality", "q", 80, "visual quality to keep, a SSIMULACRA2 score from 0 to 100, except for png")
+	bindSize(cmd.Flags(), &opts.Size)
+	cmd.Flags().Float64VarP(&opts.Quality, "quality", "q", 80, qualityUsage)
 	bindKeepGPS(cmd, &opts.KeepGPS)
+}
+
+const qualityUsage = "visual quality to keep, a SSIMULACRA2 score from 0 to 100, except for png"
+
+func bindSize(flags *pflag.FlagSet, size *compress.Size) {
+	flags.Var((*scale)(&size.Scale), "scale", `new size relative to the old one, like "50%" or "0.5"`)
+	flags.IntVar(&size.Width, "width", 0, "largest width in pixels")
+	flags.IntVar(&size.Height, "height", 0, "largest height in pixels")
+	flags.BoolVar(&size.Enlarge, "enlarge", false, "also enlarge photos smaller than --width and --height")
 }
 
 // scale is a flag for compress.Size.Scale.

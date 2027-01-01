@@ -12,13 +12,9 @@ import (
 	"github.com/spf13/viper"
 )
 
-// applyConfig fills the flags not given on the command line from BORDER_*
-// environment variables, then from config.toml in the working directory, the
-// home directory or /etc/border.
-//
-// With a table, the flags of cmd itself are read from that table of the file
-// and from BORDER_<TABLE>_*; global flags always stay at the top level.
-func applyConfig(cmd *cobra.Command, table string) error {
+// readConfig returns the options from BORDER_* environment variables, then from
+// config.toml in the working directory, the home directory or /etc/border.
+func readConfig() (*viper.Viper, error) {
 	v := viper.New()
 	v.SetConfigName("config")
 	v.SetConfigType("toml")
@@ -34,7 +30,20 @@ func applyConfig(cmd *cobra.Command, table string) error {
 	if err := v.ReadInConfig(); err == nil {
 		slog.Debug("using config file", "path", v.ConfigFileUsed())
 	} else if _, missing := errors.AsType[viper.ConfigFileNotFoundError](err); !missing {
-		return fmt.Errorf("read config: %w", err)
+		return nil, fmt.Errorf("read config: %w", err)
+	}
+	return v, nil
+}
+
+// applyConfig fills the flags not given on the command line from readConfig.
+//
+// With a table, the flags of cmd itself are read from that table of the file
+// and from BORDER_<TABLE>_*; global flags always stay at the top level. The
+// table of presets holds no flags.
+func applyConfig(cmd *cobra.Command, table string) error {
+	v, err := readConfig()
+	if err != nil {
+		return err
 	}
 
 	var errs []error
@@ -42,6 +51,9 @@ func applyConfig(cmd *cobra.Command, table string) error {
 	flags.VisitAll(func(f *pflag.Flag) {
 		key := f.Name
 		if table != "" && own.Lookup(f.Name) != nil {
+			if table == presetTable {
+				return
+			}
 			key = table + "." + f.Name
 		}
 		if f.Changed || f.Name == "help" || !v.IsSet(key) {
